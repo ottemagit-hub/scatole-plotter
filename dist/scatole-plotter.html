@@ -8,12 +8,18 @@
 :root { color-scheme: light; --bg:#f3f1ec; --card:#fff; --ink:#2b2620; --muted:#7a7266; --accent:#b8742a; --line:#ddd6c8; }
 * { box-sizing: border-box; }
 body { margin:0; font:15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
-header { padding:16px 24px; background:#2b2620; color:#fff; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+header { padding:12px 24px; background:#2b2620; color:#fff; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
 header h1 { margin:0; font-size:20px; }
 header .sub { color:#cfc6b6; font-size:13px; }
-main { display:grid; grid-template-columns:340px 1fr 260px; gap:16px; padding:16px; align-items:start; }
-@media (max-width: 1100px) { main { grid-template-columns:340px 1fr; } .saved { grid-column:1 / -1; } }
-@media (max-width: 760px) { main { grid-template-columns:1fr; } }
+.mode-tabs { margin-left:auto; display:flex; gap:6px; }
+.mode-tabs .tab { padding:7px 14px; font-size:13.5px; font-weight:600; border-radius:7px; background:#3d362d; color:#e6dfd3; border:1px solid #544b3f; }
+.mode-tabs .tab:hover { border-color:var(--accent); color:#fff; }
+.mode-tabs .tab.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+#nestBadge { background:rgba(0,0,0,.25); padding:1px 6px; border-radius:10px; font-size:11.5px; margin-left:3px; }
+#nestBadge:empty { display:none; }
+main { display:grid; grid-template-columns:340px 1fr 280px; gap:16px; padding:16px; align-items:start; }
+@media (max-width: 1120px) { main { grid-template-columns:340px 1fr; } .saved { grid-column:1 / -1; } }
+@media (max-width: 760px) { main { grid-template-columns:1fr; } .mode-tabs { margin-left:0; width:100%; } .mode-tabs .tab { flex:1; } }
 .panel, .preview { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
 h2 { margin:14px 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
 h2:first-child { margin-top:0; }
@@ -44,21 +50,29 @@ button.ghost { width:100%; margin-top:8px; }
 .preview { min-height:420px; }
 .info { display:flex; gap:18px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-bottom:8px; }
 .info b { color:var(--ink); }
+.sheet-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+.sheet-tabs button { padding:5px 10px; font-size:12.5px; border-radius:6px; }
+.sheet-tabs button.active { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
 .canvas { background:#fafafa; background-image:linear-gradient(#eee 1px,transparent 1px),linear-gradient(90deg,#eee 1px,transparent 1px); background-size:20px 20px; border:1px solid var(--line); border-radius:6px; padding:12px; }
 .canvas svg { width:100%; height:auto; max-height:70vh; display:block; }
 .legend { display:flex; gap:18px; align-items:center; flex-wrap:wrap; margin-top:8px; font-size:12px; color:var(--muted); }
 .l { display:inline-block; width:26px; height:0; border-top:2px solid; vertical-align:middle; margin-right:4px; }
-.l.cut { border-color:#e11; } .l.crease { border-color:#13e; }
+.l.cut { border-color:#e11; } .l.crease { border-color:#13e; } .l.sheet { border-color:#555; }
 ul { list-style:none; margin:0; padding:0; }
 li { border:1px solid var(--line); border-radius:6px; padding:8px; margin-bottom:8px; font-size:13px; }
 li .meta { color:var(--muted); font-size:12px; }
 li .btns { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
 li button { padding:4px 8px; font-size:12px; }
 li.active { border-color:var(--accent); background:#fbf3e8; }
+li.nested { border-color:#8ab47c; background:#f6fbf4; }
+.qty-row { display:flex; align-items:center; gap:5px; margin-top:6px; padding-top:6px; border-top:1px dashed var(--line); font-size:12px; color:var(--muted); }
+.qty-row input { width:52px; padding:3px 5px; margin:0; text-align:center; font-size:12.5px; font-weight:600; }
+.qty-row button { padding:3px 7px; font-size:12px; }
+.qty-row .fill-btn { margin-left:auto; font-size:11.5px; }
 .dest-box { background:#faf7f1; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:6px 0 8px; }
 .dest-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .dest-label { font-size:12.5px; color:var(--ink); flex:1; min-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-button.mini { padding:4px 8px; font-size:12px; }
+button.mini { padding:5px 8px; font-size:12px; }
 .dl { font-size:12px; color:var(--muted); margin-top:8px; word-break:break-word; }
 .dl a { color:var(--accent); font-weight:600; font-size:14px; }
 .dl p { margin:0; }
@@ -69,93 +83,148 @@ button.mini { padding:4px 8px; font-size:12px; }
 <body>
   <header>
     <h1>📦 Scatole in cartone</h1>
-    <span class="sub">Fustellato FEFCO per plotter da taglio (Elitron)</span>
+    <span class="sub">Fustellato FEFCO e nesting per plotter da taglio (Elitron)</span>
+    <nav class="mode-tabs" aria-label="Modalità">
+      <button type="button" id="tabSingle" class="tab active">📦 Singola scatola</button>
+      <button type="button" id="tabNest" class="tab">🧩 Nesting su lastra <span id="nestBadge"></span></button>
+    </nav>
   </header>
 
   <main>
     <section class="panel" aria-label="Parametri">
-      <h2>Scatola</h2>
-      <label>Nome / commessa
-        <input id="name" type="text" placeholder="es. Cliente Rossi">
-      </label>
-      <label>Tipo (catalogo FEFCO)
-        <select id="type">
-          <optgroup label="Serie 02 – Americane e astucci a fessura">
-            <option value="0201">FEFCO 0201 – Americana standard</option>
-            <option value="0204">FEFCO 0204 – Americana tutte le alette a metà (L/2 e P/2)</option>
-            <option value="0202">FEFCO 0202 – Americana alette parz. sovrapposte</option>
-            <option value="0203">FEFCO 0203 – Americana alette sovrapposte (FOL)</option>
-            <option value="hsc">FEFCO 0200 – Americana aperta (alette solo sopra)</option>
-            <option value="0211">FEFCO 0211 – Astuccio chiusura a incastro sopra/sotto</option>
-            <option value="0215">FEFCO 0215 – Astuccio incastro + fondo coda di rondine</option>
-          </optgroup>
-          <optgroup label="Serie 04 – Fustellate a libro, a croce e vassoi">
-            <option value="0427">FEFCO 0427 – Scatola a libro / e-commerce (senza colla)</option>
-            <option value="0401">FEFCO 0401 – Cartella a croce (libri, quadri, lastre)</option>
-            <option value="tray">FEFCO 0458 – Vassoio aperto (con linguette)</option>
-            <option value="hinge">FEFCO 0422 – Scatola con coperchio incernierato</option>
-          </optgroup>
-          <optgroup label="Serie 03 / 05 – Coperchi separati e manicotti">
-            <option value="lid">FEFCO 0330 – Fondo + coperchio separato</option>
-            <option value="sleeve">FEFCO 0501 – Manicotto / fascia scorrevole</option>
-          </optgroup>
-          <optgroup label="Serie 07 – Fondo automatico">
-            <option value="0711">FEFCO 0711 – Scatola a fondo automatico (crash-lock)</option>
-          </optgroup>
-          <optgroup label="Serie 09 – Divisori e interni">
-            <option value="0901">FEFCO 0901 – Falda / separatore piano interno</option>
-            <option value="0933">FEFCO 0933 – Alveare / divisori a incastro</option>
-          </optgroup>
-        </select>
-      </label>
-
-      <label id="innerMeetWrap" class="chk" style="margin:0 0 10px; font-size:12.5px">
-        <input id="innerMeet" type="checkbox" checked>
-        <span>Porta a metà anche le alette interne sui lati P (<b>L/2</b> – togli la spunta per 4 alette uguali <b>P/2</b>)</span>
-      </label>
-
-      <div class="seg" id="dimModeRow" role="group" aria-label="Riferimento misure">
-        <label><input type="radio" name="dimMode" value="inner" checked> Misure interne</label>
-        <label><input type="radio" name="dimMode" value="outer"> Misure esterne</label>
-      </div>
-
-      <div class="dim-guide" aria-hidden="true">
-        <svg viewBox="0 0 116 64" width="104" height="58">
-          <polygon points="16,22 66,12 100,24 50,34" fill="#f5ead8" stroke="#7a7266" stroke-width="1.2"/>
-          <polygon points="16,22 50,34 50,56 16,44" fill="#eadbc3" stroke="#7a7266" stroke-width="1.2"/>
-          <polygon points="50,34 100,24 100,46 50,56" fill="#dfd0b6" stroke="#7a7266" stroke-width="1.2"/>
-          <text x="28" y="57" font-size="10" font-weight="700" fill="#b8742a">P</text>
-          <text x="76" y="57" font-size="10" font-weight="700" fill="#b8742a">L</text>
-          <text x="104" y="38" font-size="10" font-weight="700" fill="#2b2620">H</text>
-        </svg>
-        <span>Ordine standard <b>FEFCO (L × P × H)</b>:<br><b>L × P</b> = pianta/bocca della scatola · <b>H</b> = altezza verticale</span>
-      </div>
-
-      <div class="row3">
-        <label>Lunghezza L (mm)<input id="L" type="number" min="1" step="0.5" value="300"></label>
-        <label>Larghezza P (mm)<input id="P" type="number" min="1" step="0.5" value="150"></label>
-        <label id="wrapH">Altezza H (mm)<input id="H" type="number" min="1" step="0.5" value="200"></label>
-      </div>
-
-      <div id="swapBanner" class="warn-box" style="display:none">
-        <span id="swapText"></span>
-        <button type="button" id="btnSwapLP">⇄ Scambia L e P</button>
-      </div>
-
-      <div class="row2" id="gridOpts" style="display:none">
-        <label>Celle in lunghezza L<input id="cellsL" type="number" min="2" max="20" step="1" value="3"></label>
-        <label>Celle in larghezza P<input id="cellsP" type="number" min="2" max="20" step="1" value="2"></label>
-      </div>
-
-      <p class="hint" id="dimHint"></p>
-
-      <h2>Cartone</h2>
-      <div class="row2">
-        <label>Spessore
-          <select id="tPreset"></select>
+      <!-- PANNELLO SINGOLA SCATOLA -->
+      <div id="singleControls">
+        <h2>Scatola</h2>
+        <label>Nome / commessa
+          <input id="name" type="text" placeholder="es. Cliente Rossi">
         </label>
-        <label>Spessore (mm)
-          <input id="t" type="number" min="0.3" step="0.1" value="3">
+        <label>Tipo (catalogo FEFCO)
+          <select id="type">
+            <optgroup label="Serie 02 – Americane e astucci a fessura">
+              <option value="0201">FEFCO 0201 – Americana standard</option>
+              <option value="0204">FEFCO 0204 – Americana tutte le alette a metà (L/2 e P/2)</option>
+              <option value="0202">FEFCO 0202 – Americana alette parz. sovrapposte</option>
+              <option value="0203">FEFCO 0203 – Americana alette sovrapposte (FOL)</option>
+              <option value="hsc">FEFCO 0200 – Americana aperta (alette solo sopra)</option>
+              <option value="0211">FEFCO 0211 – Astuccio chiusura a incastro sopra/sotto</option>
+              <option value="0215">FEFCO 0215 – Astuccio incastro + fondo coda di rondine</option>
+            </optgroup>
+            <optgroup label="Serie 04 – Fustellate a libro, a croce e vassoi">
+              <option value="0427">FEFCO 0427 – Scatola a libro / e-commerce (senza colla)</option>
+              <option value="0401">FEFCO 0401 – Cartella a croce (libri, quadri, lastre)</option>
+              <option value="tray">FEFCO 0458 – Vassoio aperto (con linguette)</option>
+              <option value="hinge">FEFCO 0422 – Scatola con coperchio incernierato</option>
+            </optgroup>
+            <optgroup label="Serie 03 / 05 – Coperchi separati e manicotti">
+              <option value="lid">FEFCO 0330 – Fondo + coperchio separato</option>
+              <option value="sleeve">FEFCO 0501 – Manicotto / fascia scorrevole</option>
+            </optgroup>
+            <optgroup label="Serie 07 – Fondo automatico">
+              <option value="0711">FEFCO 0711 – Scatola a fondo automatico (crash-lock)</option>
+            </optgroup>
+            <optgroup label="Serie 09 – Divisori e interni">
+              <option value="0901">FEFCO 0901 – Falda / separatore piano interno</option>
+              <option value="0933">FEFCO 0933 – Alveare / divisori a incastro</option>
+            </optgroup>
+          </select>
+        </label>
+
+        <label id="innerMeetWrap" class="chk" style="margin:0 0 10px; font-size:12.5px">
+          <input id="innerMeet" type="checkbox" checked>
+          <span>Porta a metà anche le alette interne sui lati P (<b>L/2</b> – togli la spunta per 4 alette uguali <b>P/2</b>)</span>
+        </label>
+
+        <div class="seg" id="dimModeRow" role="group" aria-label="Riferimento misure">
+          <label><input type="radio" name="dimMode" value="inner" checked> Misure interne</label>
+          <label><input type="radio" name="dimMode" value="outer"> Misure esterne</label>
+        </div>
+
+        <div class="dim-guide" aria-hidden="true">
+          <svg viewBox="0 0 116 64" width="104" height="58">
+            <polygon points="16,22 66,12 100,24 50,34" fill="#f5ead8" stroke="#7a7266" stroke-width="1.2"/>
+            <polygon points="16,22 50,34 50,56 16,44" fill="#eadbc3" stroke="#7a7266" stroke-width="1.2"/>
+            <polygon points="50,34 100,24 100,46 50,56" fill="#dfd0b6" stroke="#7a7266" stroke-width="1.2"/>
+            <text x="28" y="57" font-size="10" font-weight="700" fill="#b8742a">P</text>
+            <text x="76" y="57" font-size="10" font-weight="700" fill="#b8742a">L</text>
+            <text x="104" y="38" font-size="10" font-weight="700" fill="#2b2620">H</text>
+          </svg>
+          <span>Ordine standard <b>FEFCO (L × P × H)</b>:<br><b>L × P</b> = pianta/bocca della scatola · <b>H</b> = altezza verticale</span>
+        </div>
+
+        <div class="row3">
+          <label>Lunghezza L (mm)<input id="L" type="number" min="1" step="0.5" value="300"></label>
+          <label>Larghezza P (mm)<input id="P" type="number" min="1" step="0.5" value="150"></label>
+          <label id="wrapH">Altezza H (mm)<input id="H" type="number" min="1" step="0.5" value="200"></label>
+        </div>
+
+        <div id="swapBanner" class="warn-box" style="display:none">
+          <span id="swapText"></span>
+          <button type="button" id="btnSwapLP">⇄ Scambia L e P</button>
+        </div>
+
+        <div class="row2" id="gridOpts" style="display:none">
+          <label>Celle in lunghezza L<input id="cellsL" type="number" min="2" max="20" step="1" value="3"></label>
+          <label>Celle in larghezza P<input id="cellsP" type="number" min="2" max="20" step="1" value="2"></label>
+        </div>
+
+        <p class="hint" id="dimHint"></p>
+
+        <h2>Cartone</h2>
+        <div class="row2">
+          <label>Spessore
+            <select id="tPreset"></select>
+          </label>
+          <label>Spessore (mm)
+            <input id="t" type="number" min="0.3" step="0.1" value="3">
+          </label>
+        </div>
+      </div>
+
+      <!-- PANNELLO NESTING SU LASTRA -->
+      <div id="nestControls" style="display:none">
+        <h2>Lastra di cartone</h2>
+        <label>Formato lastra rapido
+          <select id="sheetPreset">
+            <option value="2400x1600">2400 × 1600 mm – lastra standard</option>
+            <option value="3000x2000">3000 × 2000 mm – lastra grande / Elitron</option>
+            <option value="2500x1250">2500 × 1250 mm</option>
+            <option value="2000x1400">2000 × 1400 mm</option>
+            <option value="1600x1200">1600 × 1200 mm</option>
+            <option value="1200x800">1200 × 800 mm – formato pallet</option>
+            <option value="1000x700">1000 × 700 mm</option>
+            <option value="custom">Personalizzato</option>
+          </select>
+        </label>
+        <div class="row2">
+          <label>Larghezza lastra (mm)<input id="sheetW" type="number" min="50" step="1" value="2400"></label>
+          <label>Altezza lastra (mm)<input id="sheetH" type="number" min="50" step="1" value="1600"></label>
+        </div>
+        <button type="button" id="btnSwapSheet" class="ghost" style="margin:0 0 10px; padding:6px">⇄ Ruota lastra (scambia larghezza/altezza)</button>
+
+        <h2>Piazzamento</h2>
+        <div class="row2">
+          <label>Margine bordo (mm)<input id="sheetMargin" type="number" min="0" step="1" value="10"></label>
+          <label>Distanza tra pezzi (mm)<input id="sheetGap" type="number" min="0" step="1" value="10"></label>
+        </div>
+        <label class="chk" style="margin:4px 0 10px; font-size:12.5px">
+          <input id="allowRotate" type="checkbox" checked>
+          <span>Consenti rotazione 90° dei pezzi (deseleziona per bloccare il verso dell'onda)</span>
+        </label>
+
+        <p class="hint">Imposta le quantità (<b>pz</b>) nella colonna <b>Scatole salvate</b> a destra per combinare una o più scatole sulla lastra.</p>
+        <div class="actions" style="margin-bottom:8px">
+          <button type="button" id="btnAllOne" class="mini">Tutte a 1 pz</button>
+          <button type="button" id="btnClearQty" class="mini">Azzera quantità</button>
+        </div>
+        <button type="button" id="btnAddCurrentToNest" class="ghost" style="margin:0 0 10px; display:none">＋ Salva scatola corrente e aggiungi 1 pz</button>
+
+        <div id="nestWarn" class="warn-box" style="display:none"></div>
+
+        <label id="exportScopeWrap" style="display:none">Esportazione multi-lastra
+          <select id="exportScope">
+            <option value="all">Tutte le lastre in un unico file</option>
+            <option value="current">Solo la lastra selezionata a video</option>
+          </select>
         </label>
       </div>
 
@@ -175,7 +244,7 @@ button.mini { padding:4px 8px; font-size:12px; }
           <label>Layer taglio (DXF)<input id="cutLayer" type="text" value="TAGLIO"></label>
           <label>Layer cordonatura (DXF)<input id="creaseLayer" type="text" value="CORDONATURA"></label>
         </div>
-        <label class="chk"><input id="label" type="checkbox"> Scrivi didascalia nel PDF (fuori dal fustellato)</label>
+        <label class="chk"><input id="label" type="checkbox"> Scrivi didascalia nel PDF</label>
       </details>
 
       <div class="dest-box" id="destBox">
@@ -196,18 +265,22 @@ button.mini { padding:4px 8px; font-size:12px; }
         <button id="btnDxf">⬇ Salva DXF</button>
       </div>
       <div id="dlArea" class="dl" aria-live="polite"></div>
-      <button id="btnUpdate" class="ghost" style="display:none"></button>
-      <button id="btnSave" class="ghost">💾 Salva nella lista</button>
+      <div id="saveRow">
+        <button id="btnUpdate" class="ghost" style="display:none"></button>
+        <button id="btnSave" class="ghost">💾 Salva nella lista</button>
+      </div>
       <p class="error" id="error" role="alert"></p>
     </section>
 
     <section class="preview" aria-label="Anteprima">
       <div class="info" id="info"></div>
+      <div class="sheet-tabs" id="sheetTabs" style="display:none"></div>
       <div class="canvas" id="canvas"></div>
       <div class="legend">
         <span><i class="l cut"></i> Taglio</span>
         <span><i class="l crease"></i> Cordonatura</span>
-        <label class="chk" style="margin-left:auto"><input id="showDims" type="checkbox" checked> Quote a video (non esportate)</label>
+        <span id="sheetLegend" style="display:none"><i class="l sheet"></i> Bordo lastra</span>
+        <label class="chk" style="margin-left:auto"><input id="showDims" type="checkbox" checked> Quote / nomi a video (non esportati)</label>
       </div>
     </section>
 
@@ -876,8 +949,304 @@ button.mini { padding:4px 8px; font-size:12px; }
 </script>
   <script>
 /*
- * Esportazione: PDF vettoriale 1:1 (1 pt = 1/72 in, pagina = ingombro + margine)
- * e DXF R12 (layer separati taglio/cordonatura).
+ * Nesting 2D su lastra di cartone (algoritmo MaxRects multi-euristica).
+ *
+ * Supporta più tipi di scatole con quantità distinte, margine bordo lastra,
+ * distanza minima tra fustellati (gap), rotazione opzionale a 90° e calcolo
+ * su più lastre.
+ */
+(function (root) {
+  'use strict';
+
+  const r2 = (n) => Math.round(n * 100) / 100;
+
+  function rotatePaths90(paths, origH) {
+    return paths.map((p) => ({
+      ...p,
+      pts: p.pts.map(([x, y]) => [r2(origH - y), r2(x)]),
+    }));
+  }
+
+  function translatePaths(paths, dx, dy) {
+    return paths.map((p) => ({
+      ...p,
+      pts: p.pts.map(([x, y]) => [r2(x + dx), r2(y + dy)]),
+    }));
+  }
+
+  /* --- Singola lastra MaxRects --- */
+  function createBin(binW, binH) {
+    return { w: binW, h: binH, free: [{ x: 0, y: 0, w: binW, h: binH }], placed: [] };
+  }
+
+  function scoreRect(free, rw, rh, rule) {
+    const dw = free.w - rw, dh = free.h - rh;
+    if (dw < -1e-6 || dh < -1e-6) return null;
+    const shortSide = Math.min(dw, dh), longSide = Math.max(dw, dh);
+    const areaFit = free.w * free.h - rw * rh;
+    if (rule === 'bssf') return [shortSide, longSide, free.y, free.x];
+    if (rule === 'blsf') return [longSide, shortSide, free.y, free.x];
+    if (rule === 'baf') return [areaFit, shortSide, free.y, free.x];
+    return [free.y, free.x, shortSide, longSide]; // 'bl'
+  }
+
+  function betterScore(a, b) {
+    for (let i = 0; i < a.length; i++) {
+      if (Math.abs(a[i] - b[i]) > 1e-6) return a[i] < b[i];
+    }
+    return false;
+  }
+
+  function findInBin(bin, w, h, allowRotate, rule) {
+    let best = null;
+    const tries = allowRotate && Math.abs(w - h) > 1e-6
+      ? [[w, h, false], [h, w, true]]
+      : [[w, h, false]];
+    for (const f of bin.free) {
+      for (const [rw, rh, rot] of tries) {
+        const sc = scoreRect(f, rw, rh, rule);
+        if (sc && (!best || betterScore(sc, best.score))) {
+          best = { x: f.x, y: f.y, w: rw, h: rh, rotated: rot, score: sc };
+        }
+      }
+    }
+    return best;
+  }
+
+  function intersects(a, b) {
+    return !(b.x >= a.x + a.w - 1e-6 || b.x + b.w <= a.x + 1e-6 ||
+             b.y >= a.y + a.h - 1e-6 || b.y + b.h <= a.y + 1e-6);
+  }
+
+  function contains(a, b) {
+    return b.x >= a.x - 1e-6 && b.y >= a.y - 1e-6 &&
+           b.x + b.w <= a.x + a.w + 1e-6 && b.y + b.h <= a.y + a.h + 1e-6;
+  }
+
+  function placeInBin(bin, rect, meta) {
+    const next = [];
+    for (const f of bin.free) {
+      if (!intersects(f, rect)) { next.push(f); continue; }
+      if (rect.x > f.x + 1e-6) next.push({ x: f.x, y: f.y, w: rect.x - f.x, h: f.h });
+      if (rect.x + rect.w < f.x + f.w - 1e-6) {
+        next.push({ x: rect.x + rect.w, y: f.y, w: f.x + f.w - (rect.x + rect.w), h: f.h });
+      }
+      if (rect.y > f.y + 1e-6) next.push({ x: f.x, y: f.y, w: f.w, h: rect.y - f.y });
+      if (rect.y + rect.h < f.y + f.h - 1e-6) {
+        next.push({ x: f.x, y: rect.y + rect.h, w: f.w, h: f.y + f.h - (rect.y + rect.h) });
+      }
+    }
+    // Rimuove rettangoli liberi ridondanti contenuti in altri
+    const pruned = [];
+    for (let i = 0; i < next.length; i++) {
+      let sub = false;
+      for (let j = 0; j < next.length; j++) {
+        if (i !== j && contains(next[j], next[i])) {
+          if (j < i || Math.abs(next[j].w * next[j].h - next[i].w * next[i].h) > 1e-6) {
+            sub = true; break;
+          }
+        }
+      }
+      if (!sub) pruned.push(next[i]);
+    }
+    bin.free = pruned;
+    bin.placed.push({ ...meta, x: rect.x, y: rect.y, rotated: rect.rotated });
+  }
+
+  function runPass(tasks, binW, binH, allowRotate, rule, firstFit) {
+    const bins = [];
+    for (const t of tasks) {
+      let chosenBin = null, chosenRect = null;
+      for (const b of bins) {
+        const cand = findInBin(b, t.rw, t.rh, allowRotate, rule);
+        if (cand) {
+          if (firstFit) { chosenBin = b; chosenRect = cand; break; }
+          if (!chosenRect || betterScore(cand.score, chosenRect.score)) {
+            chosenBin = b; chosenRect = cand;
+          }
+        }
+      }
+      if (!chosenBin) {
+        chosenBin = createBin(binW, binH);
+        chosenRect = findInBin(chosenBin, t.rw, t.rh, allowRotate, rule);
+        if (!chosenRect) return null;
+        bins.push(chosenBin);
+      }
+      placeInBin(chosenBin, chosenRect, t);
+    }
+    return bins;
+  }
+
+  /**
+   * items: [{ id, name, label, blank, qty }]
+   * opts: { sheetW, sheetH, margin, gap, allowRotate }
+   */
+  function pack(items, opts) {
+    const sheetW = opts.sheetW, sheetH = opts.sheetH;
+    const margin = Math.max(0, opts.margin ?? 10);
+    const gap = Math.max(0, opts.gap ?? 8);
+    const allowRotate = opts.allowRotate !== false;
+    const usableW = sheetW - 2 * margin;
+    const usableH = sheetH - 2 * margin;
+    if (usableW <= 0 || usableH <= 0) {
+      throw new Error('Dimensioni della lastra troppo piccole rispetto al margine.');
+    }
+
+    const binW = usableW + gap;
+    const binH = usableH + gap;
+    const rawTasks = [];
+    const oversized = [];
+
+    for (const it of items) {
+      const q = Math.max(0, Math.floor(it.qty || 0));
+      if (!q) continue;
+      const w = it.blank.width, h = it.blank.height;
+      const fitsNormal = w <= usableW + 1e-6 && h <= usableH + 1e-6;
+      const fitsRot = allowRotate && h <= usableW + 1e-6 && w <= usableH + 1e-6;
+      if (!fitsNormal && !fitsRot) {
+        oversized.push({ name: it.name, width: w, height: h, qty: q });
+        continue;
+      }
+      for (let k = 0; k < q; k++) {
+        rawTasks.push({
+          id: it.id,
+          name: it.name,
+          copyIndex: k + 1,
+          blank: it.blank,
+          origW: w,
+          origH: h,
+          rw: w + gap,
+          rh: h + gap,
+        });
+      }
+    }
+
+    if (!rawTasks.length) {
+      return {
+        sheetW, sheetH, margin, gap, sheets: [], oversized,
+        totalPlaced: 0, totalAreaUsed: 0, efficiency: 0,
+      };
+    }
+
+    const sorters = [
+      (a, b) => (b.origW * b.origH) - (a.origW * a.origH),
+      (a, b) => Math.max(b.origW, b.origH) - Math.max(a.origW, a.origH) || (b.origW * b.origH) - (a.origW * a.origH),
+      (a, b) => (b.origW + b.origH) - (a.origW + a.origH),
+      (a, b) => b.origH - a.origH || b.origW - a.origW,
+      (a, b) => b.origW - a.origW || b.origH - a.origH,
+    ];
+    const rules = ['bssf', 'baf', 'bl', 'blsf'];
+
+    let bestBins = null;
+    let bestKey = null;
+
+    for (const cmp of sorters) {
+      const sorted = [...rawTasks].sort(cmp);
+      for (const rule of rules) {
+        for (const ff of [true, false]) {
+          const bins = runPass(sorted, binW, binH, allowRotate, rule, ff);
+          if (!bins) continue;
+          const last = bins[bins.length - 1];
+          let maxX = 0, maxY = 0;
+          for (const p of last.placed) {
+            const pw = p.rotated ? p.origH : p.origW;
+            const ph = p.rotated ? p.origW : p.origH;
+            if (p.x + pw > maxX) maxX = p.x + pw;
+            if (p.y + ph > maxY) maxY = p.y + ph;
+          }
+          const key = [bins.length, maxX * maxY, maxY, maxX];
+          if (!bestKey || betterScore(key, bestKey)) {
+            bestKey = key;
+            bestBins = bins;
+          }
+        }
+      }
+    }
+
+    const sheetArea = sheetW * sheetH;
+    let totalAreaUsed = 0;
+    const sheets = bestBins.map((b, idx) => {
+      let paths = [];
+      let area = 0;
+      const placements = b.placed.map((p) => {
+        const w = p.rotated ? p.origH : p.origW;
+        const h = p.rotated ? p.origW : p.origH;
+        const dx = r2(margin + p.x);
+        const dy = r2(margin + p.y);
+        const basePaths = p.rotated ? rotatePaths90(p.blank.paths, p.origH) : p.blank.paths;
+        paths = paths.concat(translatePaths(basePaths, dx, dy));
+        area += p.origW * p.origH;
+        return {
+          id: p.id, name: p.name, copyIndex: p.copyIndex,
+          x: dx, y: dy, w: r2(w), h: r2(h), rotated: p.rotated,
+        };
+      });
+      totalAreaUsed += area;
+      return {
+        index: idx + 1,
+        paths,
+        placements,
+        areaUsed: area,
+        efficiency: r2((area / sheetArea) * 100),
+      };
+    });
+
+    const totalPlaced = sheets.reduce((s, sh) => s + sh.placements.length, 0);
+    const efficiency = sheets.length ? r2((totalAreaUsed / (sheets.length * sheetArea)) * 100) : 0;
+
+    return {
+      sheetW, sheetH, margin, gap,
+      sheets, oversized, totalPlaced, totalAreaUsed, efficiency,
+    };
+  }
+
+  /** Calcola quante copie di un singolo fustellato entrano al massimo in 1 lastra. */
+  function maxOnOneSheet(blank, opts) {
+    const margin = Math.max(0, opts.margin ?? 10);
+    const gap = Math.max(0, opts.gap ?? 8);
+    const allowRotate = opts.allowRotate !== false;
+    const uW = opts.sheetW - 2 * margin;
+    const uH = opts.sheetH - 2 * margin;
+    const w = blank.width, h = blank.height;
+    if (uW <= 0 || uH <= 0) return 0;
+
+    const gridCount = (W, H, a, b) => (a <= W + 1e-6 && b <= H + 1e-6)
+      ? Math.floor((W + gap + 1e-6) / (a + gap)) * Math.floor((H + gap + 1e-6) / (b + gap))
+      : 0;
+
+    let best = gridCount(uW, uH, w, h);
+    if (allowRotate) {
+      best = Math.max(best, gridCount(uW, uH, h, w));
+      // Combinazioni miste 0° + 90° (es. colonne a 0° + fascia residua ruotata a 90°)
+      const maxCols = Math.floor((uW + gap + 1e-6) / (w + gap));
+      const rows0 = Math.floor((uH + gap + 1e-6) / (h + gap));
+      if (rows0 > 0) {
+        for (let c = 1; c <= maxCols; c++) {
+          const remW = uW - c * (w + gap);
+          best = Math.max(best, c * rows0 + gridCount(remW, uH, h, w));
+        }
+      }
+      const cols0 = maxCols;
+      if (cols0 > 0) {
+        for (let r = 1; r <= rows0; r++) {
+          const remH = uH - r * (h + gap);
+          best = Math.max(best, cols0 * r + gridCount(uW, remH, h, w));
+        }
+      }
+    }
+    return best;
+  }
+
+  const api = { pack, maxOnOneSheet };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Nesting = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
+/*
+ * Esportazione: PDF vettoriale 1:1 (1 pt = 1/72 in, singola pagina o multi-lastra)
+ * e DXF R12 (layer separati taglio / cordonatura / lastra).
  */
 (function (root) {
   'use strict';
@@ -886,56 +1255,88 @@ button.mini { padding:4px 8px; font-size:12px; }
   const f = (n) => (Math.round(n * 1000) / 1000).toString();
   const ascii = (s) => String(s).replace(/×/g, 'x').replace(/[^\x20-\x7e]/g, '?').replace(/([()\\])/g, '\\$1');
 
-  /**
-   * opts: { margin(mm), label(string|null), cutWidth, creaseWidth (mm) }
-   * Ritorna Uint8Array del PDF.
-   */
-  function toPDF(result, opts) {
-    const margin = opts.margin ?? 10;
-    const pw = (result.width + 2 * margin) * MM;
-    const ph = (result.height + 2 * margin) * MM;
-    const X = (x) => f((x + margin) * MM);
-    const Y = (y) => f(ph - (y + margin) * MM); // PDF ha Y verso l'alto
-
-    let c = '';
+  function renderStream(paths, ph, dx, dy, opts, label) {
+    const X = (x) => f((x + dx) * MM);
+    const Y = (y) => f(ph - (y + dy) * MM);
+    let c = '1 J 1 j\n';
     const draw = (layer) => {
       if (layer === 'cut') c += `1 0 0 RG ${f((opts.cutWidth ?? 0.25) * MM)} w [] 0 d\n`;
       else c += `0 0 1 RG ${f((opts.creaseWidth ?? 0.25) * MM)} w [] 0 d\n`;
-      for (const p of result.paths) {
+      for (const p of paths) {
         if (p.layer !== layer) continue;
         p.pts.forEach(([x, y], i) => { c += `${X(x)} ${Y(y)} ${i ? 'l' : 'm'}\n`; });
         c += p.closed ? 'h S\n' : 'S\n';
       }
     };
-    c += '1 J 1 j\n';
     draw('crease');
     draw('cut');
-    if (opts.label) {
-      c += `0 g BT /F1 ${f(3.5 * MM)} Tf ${f(2 * MM)} ${f(ph - 5 * MM)} Td (${ascii(opts.label)}) Tj ET\n`;
+    if (label) {
+      c += `0 g BT /F1 ${f(3.5 * MM)} Tf ${f(2 * MM)} ${f(ph - 5 * MM)} Td (${ascii(label)}) Tj ET\n`;
     }
+    return c;
+  }
 
+  function buildPDF(pages, title) {
+    // 1 = Catalog, 2 = Pages, 3 = Font, 4 = Info, poi coppie (Page, Contents)
     const objs = [
       '<< /Type /Catalog /Pages 2 0 R >>',
-      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(pw)} ${f(ph)}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>`,
-      `<< /Length ${c.length} >>\nstream\n${c}endstream`,
+      '', // placeholder Pages
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-      `<< /Title (${ascii(opts.title || 'Scatola')}) /Producer (Scatole Plotter) >>`,
+      `<< /Title (${ascii(title || 'Scatola')}) /Producer (Scatole Plotter) >>`,
     ];
+    const kids = [];
+    for (const pg of pages) {
+      const pageId = objs.length + 1;
+      const contentId = objs.length + 2;
+      kids.push(`${pageId} 0 R`);
+      objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(pg.pw)} ${f(pg.ph)}] /Contents ${contentId} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`);
+      objs.push(`<< /Length ${pg.stream.length} >>\nstream\n${pg.stream}endstream`);
+    }
+    objs[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;
+
     let out = '%PDF-1.4\n';
     const offs = [];
     objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
     const xref = out.length;
     out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
     for (const o of offs) out += `${String(o).padStart(10, '0')} 00000 n \n`;
-    out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+    out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 4 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
 
     const bytes = new Uint8Array(out.length);
     for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
     return bytes;
   }
 
-  /** opts: { cutLayer, creaseLayer } — asse Y verso l'alto come da convenzione CAD. */
+  /**
+   * Singolo fustellato: pagina = ingombro + margine.
+   */
+  function toPDF(result, opts) {
+    const margin = opts.margin ?? 10;
+    const pw = (result.width + 2 * margin) * MM;
+    const ph = (result.height + 2 * margin) * MM;
+    const stream = renderStream(result.paths, ph, margin, margin, opts, opts.label);
+    return buildPDF([{ pw, ph, stream }], opts.title || 'Scatola');
+  }
+
+  /**
+   * Nesting su una o più lastre: ogni pagina PDF è esattamente sheetW × sheetH (1:1).
+   */
+  function sheetsToPDF(nest, opts) {
+    const pw = nest.sheetW * MM;
+    const ph = nest.sheetH * MM;
+    const list = opts.onlySheet
+      ? nest.sheets.filter((s) => s.index === opts.onlySheet)
+      : nest.sheets;
+    const pages = list.map((sh) => {
+      const lbl = opts.label
+        ? `Lastra ${sh.index}/${nest.sheets.length} (${nest.sheetW}x${nest.sheetH} mm) - ${sh.placements.length} pz - resa ${sh.efficiency}%`
+        : null;
+      return { pw, ph, stream: renderStream(sh.paths, ph, 0, 0, opts, lbl) };
+    });
+    return buildPDF(pages, opts.title || 'Nesting');
+  }
+
+  /** Singolo fustellato DXF — asse Y verso l'alto come da convenzione CAD. */
   function toDXF(result, opts) {
     const H = result.height;
     const layers = [
@@ -958,7 +1359,49 @@ button.mini { padding:4px 8px; font-size:12px; }
     return new TextEncoder().encode(d.replace(/\n/g, '\r\n'));
   }
 
-  const api = { toPDF, toDXF };
+  /** Nesting DXF: lastre affiancate, bordo lastra sul layer separato LASTRA. */
+  function sheetsToDXF(nest, opts) {
+    const W = nest.sheetW, H = nest.sheetH;
+    const sheetLayer = opts.sheetLayer || 'LASTRA';
+    const layers = [
+      [opts.cutLayer || 'TAGLIO', 1],
+      [opts.creaseLayer || 'CORDONATURA', 5],
+      [sheetLayer, 8],
+    ];
+    const name = { cut: layers[0][0], crease: layers[1][0] };
+    const list = opts.onlySheet
+      ? nest.sheets.filter((s) => s.index === opts.onlySheet)
+      : nest.sheets;
+    const g = (code, val) => `${code}\n${val}\n`;
+    let d = g(0, 'SECTION') + g(2, 'HEADER') + g(9, '$ACADVER') + g(1, 'AC1009') + g(9, '$INSUNITS') + g(70, 4) + g(0, 'ENDSEC');
+    d += g(0, 'SECTION') + g(2, 'TABLES') + g(0, 'TABLE') + g(2, 'LAYER') + g(70, layers.length);
+    for (const [n, col] of layers) d += g(0, 'LAYER') + g(2, n) + g(70, 0) + g(62, col) + g(6, 'CONTINUOUS');
+    d += g(0, 'ENDTAB') + g(0, 'ENDSEC');
+    d += g(0, 'SECTION') + g(2, 'ENTITIES');
+
+    list.forEach((sh, idx) => {
+      const xOff = idx * (W + 50);
+      // Contorno lastra sul layer LASTRA
+      d += g(0, 'POLYLINE') + g(8, sheetLayer) + g(66, 1) + g(70, 1);
+      for (const [bx, by] of [[0, 0], [W, 0], [W, H], [0, H]]) {
+        d += g(0, 'VERTEX') + g(8, sheetLayer) + g(10, f(xOff + bx)) + g(20, f(by)) + g(30, 0);
+      }
+      d += g(0, 'SEQEND') + g(8, sheetLayer);
+
+      for (const p of sh.paths) {
+        d += g(0, 'POLYLINE') + g(8, name[p.layer]) + g(66, 1) + g(70, p.closed ? 1 : 0);
+        for (const [x, y] of p.pts) {
+          d += g(0, 'VERTEX') + g(8, name[p.layer]) + g(10, f(xOff + x)) + g(20, f(H - y)) + g(30, 0);
+        }
+        d += g(0, 'SEQEND') + g(8, name[p.layer]);
+      }
+    });
+
+    d += g(0, 'ENDSEC') + g(0, 'EOF');
+    return new TextEncoder().encode(d.replace(/\n/g, '\r\n'));
+  }
+
+  const api = { toPDF, sheetsToPDF, toDXF, sheetsToDXF };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Export = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1015,10 +1458,14 @@ button.mini { padding:4px 8px; font-size:12px; }
   PRESETS.forEach(([v, l]) => tPreset.add(new Option(l, v)));
   tPreset.add(new Option('Personalizzato', 'custom'));
 
+  let mode = 'single'; // 'single' | 'nest'
   let current = null;
+  let currentNest = null;
+  let activeSheet = 1;
 
   const num = (id) => parseFloat($(id).value);
   const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('it-IT');
+  const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   function params() {
     const t = num('t');
@@ -1031,6 +1478,38 @@ button.mini { padding:4px 8px; font-size:12px; }
       tab: num('tab'), clearance: num('clearance'), lidHeight: num('lidHeight'),
       overlap: num('overlap'), cellsL: Math.round(num('cellsL')), cellsP: Math.round(num('cellsP')),
       innerMeet: $('innerMeet').checked,
+    };
+  }
+
+  function itemToParams(it) {
+    const t = parseFloat(it.t) || 3;
+    const slotStr = (it.slot ?? '').toString().trim();
+    return {
+      type: it.type || '0201',
+      dimMode: it.dimMode || 'inner',
+      L: parseFloat(it.L) || 300,
+      P: parseFloat(it.P) || 150,
+      H: parseFloat(it.H) || 200,
+      t,
+      glue: parseFloat(it.glue ?? 30),
+      slot: slotStr === '' ? 2 * t : parseFloat(slotStr),
+      tab: parseFloat(it.tab ?? 25),
+      clearance: parseFloat(it.clearance ?? 0.5),
+      lidHeight: parseFloat(it.lidHeight ?? 30),
+      overlap: parseFloat(it.overlap ?? 30),
+      cellsL: Math.round(parseFloat(it.cellsL ?? 3)),
+      cellsP: Math.round(parseFloat(it.cellsP ?? 2)),
+      innerMeet: it.innerMeet !== undefined ? !!it.innerMeet : true,
+    };
+  }
+
+  function sheetOpts() {
+    return {
+      sheetW: num('sheetW'),
+      sheetH: num('sheetH'),
+      margin: num('sheetMargin'),
+      gap: num('sheetGap'),
+      allowRotate: $('allowRotate').checked,
     };
   }
 
@@ -1093,16 +1572,81 @@ button.mini { padding:4px 8px; font-size:12px; }
       ${dimOverlay(result, padL, padT, fs)}</svg>`;
   }
 
+  function svgNest(nest, sheetIdx) {
+    const sh = nest.sheets.find((s) => s.index === sheetIdx) || nest.sheets[0];
+    const showD = $('showDims').checked;
+    const W = nest.sheetW, H = nest.sheetH, m = nest.margin;
+    const fs = Math.max(14, Math.min(38, Math.max(W, H) * 0.017));
+    const padL = showD ? Math.round(fs * 1.2) : 14;
+    const padT = showD ? Math.round(fs * 2.1) : 14;
+    const padB = 16;
+    const vw = W + 2 * padL, vh = H + padT + padB;
+
+    let body = `<rect x="${padL}" y="${padT}" width="${W}" height="${H}" fill="#fdfaf3" stroke="#555" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+    if (m > 0 && W > 2 * m && H > 2 * m) {
+      body += `<rect x="${padL + m}" y="${padT + m}" width="${W - 2 * m}" height="${H - 2 * m}" fill="none" stroke="#bbb" stroke-dasharray="6 4" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    }
+    if (sh) {
+      const d = (p) => 'M' + p.pts.map(([x, y]) => `${x + padL} ${y + padT}`).join(' L') + (p.closed ? ' Z' : '');
+      body += sh.paths.filter((p) => p.layer === 'crease')
+        .map((p) => `<path d="${d(p)}" stroke="#13e" stroke-width="1.15" vector-effect="non-scaling-stroke"/>`).join('');
+      body += sh.paths.filter((p) => p.layer === 'cut')
+        .map((p) => `<path d="${d(p)}" stroke="#e11" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`).join('');
+      if (showD) {
+        const fsLbl = fs * 0.85;
+        body += `<g font-size="${fsLbl}" font-family="system-ui,sans-serif" fill="#3a332b" text-anchor="middle" stroke="none">`;
+        for (const pl of sh.placements) {
+          if (pl.w < fsLbl * 3 || pl.h < fsLbl * 1.4) continue;
+          const cx = padL + pl.x + pl.w / 2;
+          const cy = padT + pl.y + pl.h / 2 + fsLbl * 0.32;
+          const tag = `${escHtml(pl.name)} #${pl.copyIndex}${pl.rotated ? ' (90°)' : ''}`;
+          body += `<text x="${cx}" y="${cy}">${tag}</text>`;
+        }
+        body += `</g>`;
+      }
+    }
+    if (showD) {
+      const yTop = fs * 1.3;
+      const sw = Math.max(1, fs * 0.07);
+      body += `<g stroke="#6b6257" fill="#4a433b" font-size="${fs}" font-family="system-ui,sans-serif" text-anchor="middle">`;
+      body += `<line x1="${padL}" y1="${yTop}" x2="${padL + W}" y2="${yTop}" stroke-width="${sw}"/>`;
+      body += `<text x="${padL + W / 2}" y="${fs * 0.98}" stroke="none">Lastra ${fmt(W)} × ${fmt(H)} mm</text>`;
+      body += `</g>`;
+    }
+    return `<svg viewBox="0 0 ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linejoin="round">${body}</svg>`;
+  }
+
   function dimsText(p) {
     if (p.type === '0901') return `${fmt(p.L)}×${fmt(p.P)} mm`;
     if (p.type === '0933') return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm (${p.cellsL}×${p.cellsP})`;
     return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm`;
   }
 
-  function update() {
+  /* --- Archivio scatole salvate --- */
+  const FIELDS = ['name', 'type', 'L', 'P', 'H', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'cutLayer', 'creaseLayer'];
+  let mem = [];
+  let persistent = true;
+  try { localStorage.setItem(STORE + '-test', '1'); localStorage.removeItem(STORE + '-test'); } catch (e) { persistent = false; }
+  const load = () => {
+    if (persistent) { try { const v = JSON.parse(localStorage.getItem(STORE)); return Array.isArray(v) ? v : []; } catch (e) { persistent = false; } }
+    return mem;
+  };
+  const save = (l) => {
+    mem = l;
+    if (persistent) { try { localStorage.setItem(STORE, JSON.stringify(l)); } catch (e) { persistent = false; } }
+    $('storeNote').style.display = persistent ? 'none' : '';
+  };
+
+  function updateNestBadge() {
+    const tot = load().reduce((s, it) => s + Math.max(0, Math.floor(it.nestQty || 0)), 0);
+    $('nestBadge').textContent = tot > 0 ? `${tot} pz` : '';
+  }
+
+  function updateSingle() {
     const p = params();
     const err = validate(p);
     $('error').textContent = err;
+    $('sheetTabs').style.display = 'none';
 
     const canInnerMeet = p.type === '0201' || p.type === 'hsc';
     const hasGlue = ['0201', '0202', '0203', '0204', 'hsc', 'sleeve', '0211', '0215', '0711'].includes(p.type);
@@ -1162,6 +1706,125 @@ button.mini { padding:4px 8px; font-size:12px; }
     }
   }
 
+  function updateNest() {
+    const so = sheetOpts();
+    $('error').textContent = '';
+    $('nestWarn').style.display = 'none';
+    $('slotOpts').style.display = 'none';
+    $('overlapOpt').style.display = 'none';
+    $('lidOpts').style.display = 'none';
+    $('tabOpt').style.display = 'none';
+    if (!isFinite(so.sheetW) || !isFinite(so.sheetH) || so.sheetW <= 0 || so.sheetH <= 0 ||
+        !isFinite(so.margin) || so.margin < 0 || !isFinite(so.gap) || so.gap < 0) {
+      $('error').textContent = 'Controlla le misure della lastra, margine e distanza.';
+      currentNest = null;
+      return;
+    }
+    const saved = load();
+    $('btnAddCurrentToNest').style.display = saved.length === 0 ? '' : 'none';
+
+    const selected = [];
+    const thicknesses = new Set();
+    const buildErrors = [];
+
+    for (const it of saved) {
+      const q = Math.max(0, Math.floor(it.nestQty || 0));
+      if (!q) continue;
+      try {
+        const p = itemToParams(it);
+        const blank = Geometry.build(p);
+        selected.push({ id: it.id, name: it.name || 'Senza nome', blank, qty: q });
+        thicknesses.add(p.t);
+      } catch (e) {
+        buildErrors.push(`${it.name || 'Senza nome'}: ${e.message}`);
+      }
+    }
+
+    if (thicknesses.size > 1) {
+      $('nestWarn').style.display = '';
+      $('nestWarn').textContent = `Attenzione: stai combinando scatole con spessori diversi (${[...thicknesses].map(fmt).join(' mm, ')} mm) sulla stessa lastra.`;
+    }
+
+    try {
+      currentNest = Nesting.pack(selected, so);
+    } catch (e) {
+      currentNest = null;
+      $('error').textContent = e.message;
+      return;
+    }
+
+    const errs = [...buildErrors];
+    if (currentNest.oversized.length) {
+      for (const o of currentNest.oversized) {
+        errs.push(`«${o.name}» (${fmt(o.width)}×${fmt(o.height)} mm) non entra nella lastra utile ${fmt(so.sheetW - 2 * so.margin)}×${fmt(so.sheetH - 2 * so.margin)} mm.`);
+      }
+    }
+    $('error').textContent = errs.join(' ');
+
+    const nSheets = currentNest.sheets.length;
+    if (activeSheet > nSheets) activeSheet = Math.max(1, nSheets);
+    $('exportScopeWrap').style.display = nSheets > 1 ? '' : 'none';
+
+    if (nSheets > 1) {
+      $('sheetTabs').style.display = '';
+      $('sheetTabs').innerHTML = '';
+      for (const sh of currentNest.sheets) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = sh.index === activeSheet ? 'active' : '';
+        b.textContent = `Lastra ${sh.index} (${sh.placements.length} pz · ${fmt(sh.efficiency)}%)`;
+        b.onclick = () => { activeSheet = sh.index; updateNest(); };
+        $('sheetTabs').appendChild(b);
+      }
+    } else {
+      $('sheetTabs').style.display = 'none';
+    }
+
+    if (!nSheets) {
+      $('info').innerHTML = `<span>Lastra: <b>${fmt(so.sheetW)} × ${fmt(so.sheetH)} mm</b></span>` +
+        `<span>Seleziona almeno <b>1 pz</b> nelle Scatole salvate a destra per calcolare il nesting.</span>`;
+    } else {
+      const waste = Math.max(0, 100 - currentNest.efficiency);
+      $('info').innerHTML =
+        `<span>Lastre usate: <b>${nSheets}</b> (${fmt(so.sheetW)}×${fmt(so.sheetH)} mm)</span>` +
+        `<span>Pezzi piazzati: <b>${currentNest.totalPlaced}</b></span>` +
+        `<span>Resa media: <b>${fmt(currentNest.efficiency)}%</b> · Sfrido: <b>${fmt(waste)}%</b></span>`;
+    }
+    $('canvas').innerHTML = svgNest(currentNest, activeSheet);
+  }
+
+  function update() {
+    updateNestBadge();
+    if (mode === 'nest') updateNest();
+    else updateSingle();
+  }
+
+  function setMode(nextMode) {
+    mode = nextMode;
+    $('tabSingle').classList.toggle('active', mode === 'single');
+    $('tabNest').classList.toggle('active', mode === 'nest');
+    $('singleControls').style.display = mode === 'single' ? '' : 'none';
+    $('nestControls').style.display = mode === 'nest' ? '' : 'none';
+    $('saveRow').style.display = mode === 'single' ? '' : 'none';
+    $('sheetLegend').style.display = mode === 'nest' ? '' : 'none';
+    $('btnPdf').textContent = mode === 'nest' ? '⬇ Salva PDF Lastra' : '⬇ Salva PDF';
+    $('btnDxf').textContent = mode === 'nest' ? '⬇ Salva DXF Lastra' : '⬇ Salva DXF';
+
+    if (mode === 'nest') {
+      // Se ci sono scatole salvate ma tutte a 0 pz, imposta 1 pz al primo ingresso
+      const items = load();
+      if (items.length && items.every((it) => !(it.nestQty > 0))) {
+        const updated = items.map((it) => ({ ...it, nestQty: 1 }));
+        save(updated);
+        renderList();
+      }
+    }
+    update();
+  }
+
+  $('tabSingle').onclick = () => setMode('single');
+  $('tabNest').onclick = () => setMode('nest');
+
   $('btnSwapLP').onclick = () => {
     const tmp = $('L').value;
     $('L').value = $('P').value;
@@ -1169,7 +1832,58 @@ button.mini { padding:4px 8px; font-size:12px; }
     update();
   };
 
+  /* --- Controlli lastra --- */
+  const sheetPreset = $('sheetPreset');
+  sheetPreset.onchange = () => {
+    if (sheetPreset.value !== 'custom') {
+      const [w, h] = sheetPreset.value.split('x');
+      $('sheetW').value = w;
+      $('sheetH').value = h;
+      update();
+    }
+  };
+  const syncSheetPreset = () => {
+    const key = `${num('sheetW')}x${num('sheetH')}`;
+    const found = [...sheetPreset.options].some((o) => o.value === key);
+    sheetPreset.value = found ? key : 'custom';
+  };
+  $('sheetW').addEventListener('input', syncSheetPreset);
+  $('sheetH').addEventListener('input', syncSheetPreset);
+
+  $('btnSwapSheet').onclick = () => {
+    const tmp = $('sheetW').value;
+    $('sheetW').value = $('sheetH').value;
+    $('sheetH').value = tmp;
+    syncSheetPreset();
+    update();
+  };
+  $('btnAllOne').onclick = () => {
+    save(load().map((it) => ({ ...it, nestQty: Math.max(1, Math.floor(it.nestQty || 0)) || 1 })));
+    // Se erano già >=1 imposta tutte a 1
+    save(load().map((it) => ({ ...it, nestQty: 1 })));
+    renderList(); update();
+  };
+  $('btnClearQty').onclick = () => {
+    save(load().map((it) => ({ ...it, nestQty: 0 })));
+    renderList(); update();
+  };
+  $('btnAddCurrentToNest').onclick = () => {
+    try {
+      const p = params();
+      Geometry.build(p);
+      const it = { ...snapshotFromForm(p.dimMode), id: newId(), nestQty: 1 };
+      save([it, ...load()]);
+      renderList(); update();
+    } catch (e) {
+      $('error').textContent = e.message;
+    }
+  };
+
   function fileBase() {
+    if (mode === 'nest' && currentNest) {
+      const only = currentNest.sheets.length > 1 && $('exportScope').value === 'current' ? `_pag${activeSheet}` : '';
+      return `nesting_${currentNest.sheetW}x${currentNest.sheetH}_${currentNest.totalPlaced}pz${only}`;
+    }
     const p = current.params;
     const n = ($('name').value.trim() || 'scatola').replace(/[^\w\-]+/g, '_');
     const dims = p.type === '0901' ? `${p.L}x${p.P}` : `${p.L}x${p.P}x${p.H}`;
@@ -1182,7 +1896,7 @@ button.mini { padding:4px 8px; font-size:12px; }
   let targetDir = null;
 
   const FS_DB = 'scatole-plotter-fs';
-  function idbOp(mode, fn) {
+  function idbOp(modeDb, fn) {
     return new Promise((resolve) => {
       try {
         const req = indexedDB.open(FS_DB, 1);
@@ -1190,7 +1904,7 @@ button.mini { padding:4px 8px; font-size:12px; }
         req.onerror = () => resolve(null);
         req.onsuccess = () => {
           const db = req.result;
-          const tx = db.transaction('kv', mode);
+          const tx = db.transaction('kv', modeDb);
           const st = tx.objectStore('kv');
           fn(st, resolve);
         };
@@ -1281,7 +1995,6 @@ button.mini { padding:4px 8px; font-size:12px; }
   }
 
   async function download(bytes, name, mime, extDesc, ext) {
-    // 1) Se l'utente ha impostato una cartella fissa (es. cartella plotter Elitron)
     if (targetDir) {
       try {
         let perm = await targetDir.queryPermission({ mode: 'readwrite' });
@@ -1298,7 +2011,6 @@ button.mini { padding:4px 8px; font-size:12px; }
         if (e && e.name === 'AbortError') return;
       }
     }
-    // 2) Finestra nativa «Salva con nome…» per scegliere qualsiasi cartella
     if (canSavePicker && $('askWhere').checked) {
       try {
         const fh = await window.showSaveFilePicker({
@@ -1314,20 +2026,42 @@ button.mini { padding:4px 8px; font-size:12px; }
         if (e && e.name === 'AbortError') return;
       }
     }
-    // 3) Fallback download classico del browser
     fallbackDownload(bytes, name, mime);
   }
 
   $('btnPdf').onclick = () => {
+    if (mode === 'nest') {
+      if (!currentNest || !currentNest.sheets.length) {
+        $('error').textContent = 'Nessun pezzo piazzato sulla lastra da esportare.';
+        return;
+      }
+      const onlySheet = currentNest.sheets.length > 1 && $('exportScope').value === 'current' ? activeSheet : null;
+      const bytes = Export.sheetsToPDF(currentNest, { label: $('label').checked, title: fileBase(), onlySheet });
+      download(bytes, fileBase() + '.pdf', 'application/pdf', 'Documento PDF', '.pdf');
+      return;
+    }
     if (!current) return;
     const p = current.params;
     const label = $('label').checked
       ? `${$('name').value || 'Scatola'} - ${TYPE_NAMES[p.type]} LxPxH ${dimsText(p)} - cartone ${p.t} mm` : null;
     download(Export.toPDF(current, { margin: 10, label, title: fileBase() }), fileBase() + '.pdf', 'application/pdf', 'Documento PDF', '.pdf');
   };
+
   $('btnDxf').onclick = () => {
+    const cutL = $('cutLayer').value.trim() || 'TAGLIO';
+    const creaseL = $('creaseLayer').value.trim() || 'CORDONATURA';
+    if (mode === 'nest') {
+      if (!currentNest || !currentNest.sheets.length) {
+        $('error').textContent = 'Nessun pezzo piazzato sulla lastra da esportare.';
+        return;
+      }
+      const onlySheet = currentNest.sheets.length > 1 && $('exportScope').value === 'current' ? activeSheet : null;
+      const bytes = Export.sheetsToDXF(currentNest, { cutLayer: cutL, creaseLayer: creaseL, onlySheet });
+      download(bytes, fileBase() + '.dxf', 'application/dxf', 'Disegno CAD DXF', '.dxf');
+      return;
+    }
     if (!current) return;
-    download(Export.toDXF(current, { cutLayer: $('cutLayer').value.trim() || 'TAGLIO', creaseLayer: $('creaseLayer').value.trim() || 'CORDONATURA' }),
+    download(Export.toDXF(current, { cutLayer: cutL, creaseLayer: creaseL }),
       fileBase() + '.dxf', 'application/dxf', 'Disegno CAD DXF', '.dxf');
   };
 
@@ -1339,26 +2073,12 @@ button.mini { padding:4px 8px; font-size:12px; }
   });
   tPreset.value = '3';
 
-  /* --- lista salvata --- */
-  const FIELDS = ['name', 'type', 'L', 'P', 'H', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'cutLayer', 'creaseLayer'];
-  let mem = [];
-  let persistent = true;
-  try { localStorage.setItem(STORE + '-test', '1'); localStorage.removeItem(STORE + '-test'); } catch (e) { persistent = false; }
-  const load = () => {
-    if (persistent) { try { const v = JSON.parse(localStorage.getItem(STORE)); return Array.isArray(v) ? v : []; } catch (e) { persistent = false; } }
-    return mem;
-  };
-  const save = (l) => {
-    mem = l;
-    if (persistent) { try { localStorage.setItem(STORE, JSON.stringify(l)); } catch (e) { persistent = false; } }
-    $('storeNote').style.display = persistent ? 'none' : '';
-  };
-
+  /* --- gestione lista salvata --- */
   let activeId = null;
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const ensureIds = (l) => l.map((it) => (it.id ? it : { ...it, id: newId() }));
-  const snapshot = () => {
-    const it = { dimMode: current.params.dimMode, innerMeet: $('innerMeet').checked };
+  const snapshotFromForm = (dimMode) => {
+    const it = { dimMode, innerMeet: $('innerMeet').checked };
     FIELDS.forEach((f) => { it[f] = $(f).value; });
     return it;
   };
@@ -1369,17 +2089,25 @@ button.mini { padding:4px 8px; font-size:12px; }
     return `${TYPE_NAMES[it.type] || it.type} ${dims}${grid} – ${it.t} mm${ext}`;
   };
 
+  function setItemQty(id, qty) {
+    const q = Math.max(0, Math.min(500, Math.floor(qty || 0)));
+    save(load().map((x) => (x.id === id ? { ...x, nestQty: q } : x)));
+    renderList();
+    update();
+  }
+
   function openItem(it) {
     FIELDS.forEach((f) => { if (it[f] !== undefined) $(f).value = it[f]; });
     if (it.innerMeet !== undefined) $('innerMeet').checked = !!it.innerMeet;
     document.querySelector(`input[name=dimMode][value=${it.dimMode || 'inner'}]`).checked = true;
     activeId = it.id;
     $('t').dispatchEvent(new Event('input'));
-    update(); renderList();
+    if (mode === 'nest') setMode('single');
+    else { update(); renderList(); }
   }
 
   function renderList() {
-    const items = load();
+    const items = ensureIds(load());
     $('empty').style.display = items.length ? 'none' : '';
     $('count').textContent = items.length ? `(${items.length})` : '';
     const active = items.find((it) => it.id === activeId);
@@ -1387,41 +2115,106 @@ button.mini { padding:4px 8px; font-size:12px; }
     if (active) $('btnUpdate').textContent = '✏️ Aggiorna «' + (active.name || 'Senza nome') + '»';
     $('btnSave').textContent = active ? '💾 Salva come nuova' : '💾 Salva nella lista';
     $('list').innerHTML = '';
+
     items.forEach((it) => {
+      const q = Math.max(0, Math.floor(it.nestQty || 0));
       const li = document.createElement('li');
-      if (it.id === activeId) li.className = 'active';
-      li.innerHTML = '<b></b><div class="meta"></div><div class="btns"><button data-a="open">Apri</button><button data-a="pdf">PDF</button><button data-a="dxf">DXF</button><button data-a="dup">Duplica</button><button data-a="del">Elimina</button></div>';
+      if (mode === 'single' && it.id === activeId) li.className = 'active';
+      else if (mode === 'nest' && q > 0) li.className = 'nested';
+
+      let blankNote = '';
+      try {
+        const b = Geometry.build(itemToParams(it));
+        blankNote = ` · steso ${fmt(b.width)}×${fmt(b.height)}`;
+      } catch (e) {}
+
+      li.innerHTML =
+        '<b></b><div class="meta"></div>' +
+        '<div class="btns"><button data-a="open">Apri</button><button data-a="pdf">PDF</button><button data-a="dxf">DXF</button><button data-a="dup">Duplica</button><button data-a="del">Elimina</button></div>' +
+        '<div class="qty-row"><span>Lastra:</span>' +
+        '<button type="button" data-q="-1">−</button>' +
+        '<input type="number" min="0" max="500" step="1" aria-label="Quantità nesting">' +
+        '<button type="button" data-q="+1">＋</button><span>pz</span>' +
+        '<button type="button" class="fill-btn" data-q="fill" title="Calcola quanti pezzi di questa scatola entrano in 1 lastra">Max 1 lastra</button></div>';
+
       li.querySelector('b').textContent = it.name || 'Senza nome';
-      li.querySelector('.meta').textContent = labelOf(it);
-      li.querySelectorAll('button').forEach((b) => {
+      li.querySelector('.meta').textContent = labelOf(it) + blankNote;
+
+      const qInput = li.querySelector('input[type=number]');
+      qInput.value = q;
+      qInput.onchange = () => setItemQty(it.id, parseInt(qInput.value, 10));
+
+      li.querySelectorAll('button[data-q]').forEach((qb) => {
+        qb.onclick = () => {
+          const act = qb.dataset.q;
+          if (act === '-1') setItemQty(it.id, q - 1);
+          else if (act === '+1') {
+            setItemQty(it.id, q + 1);
+          } else if (act === 'fill') {
+            try {
+              const b = Geometry.build(itemToParams(it));
+              const maxN = Nesting.maxOnOneSheet(b, sheetOpts());
+              if (maxN <= 0) {
+                if (mode !== 'nest') setMode('nest');
+                $('error').textContent = `«${it.name || 'Senza nome'}» (${fmt(b.width)}×${fmt(b.height)} mm) non entra nella lastra impostata.`;
+                return;
+              }
+              save(load().map((x) => ({ ...x, nestQty: x.id === it.id ? maxN : 0 })));
+              renderList();
+              if (mode !== 'nest') setMode('nest');
+              else update();
+            } catch (e) {
+              $('error').textContent = e.message;
+            }
+          }
+        };
+      });
+
+      li.querySelectorAll('.btns button').forEach((b) => {
         b.onclick = () => {
           const act = b.dataset.a;
           if (act === 'open') openItem(it);
-          else if (act === 'pdf') { openItem(it); $('btnPdf').click(); }
-          else if (act === 'dxf') { openItem(it); $('btnDxf').click(); }
-          else if (act === 'dup') {
-            const l = load(); const i = l.findIndex((x) => x.id === it.id);
+          else if (act === 'pdf') {
+            try {
+              const p = itemToParams(it);
+              const res = { ...Geometry.build(p), params: p };
+              const base = `${(it.name || 'scatola').replace(/[^\w\-]+/g, '_')}_${p.type}_${p.L}x${p.P}x${p.H}_${p.t}mm`;
+              const lbl = $('label').checked ? `${it.name || 'Scatola'} - ${TYPE_NAMES[p.type]} LxPxH ${dimsText(p)} - cartone ${p.t} mm` : null;
+              download(Export.toPDF(res, { margin: 10, label: lbl, title: base }), base + '.pdf', 'application/pdf', 'Documento PDF', '.pdf');
+            } catch (e) { $('error').textContent = e.message; }
+          } else if (act === 'dxf') {
+            try {
+              const p = itemToParams(it);
+              const res = Geometry.build(p);
+              const base = `${(it.name || 'scatola').replace(/[^\w\-]+/g, '_')}_${p.type}_${p.L}x${p.P}x${p.H}_${p.t}mm`;
+              download(Export.toDXF(res, { cutLayer: $('cutLayer').value.trim() || 'TAGLIO', creaseLayer: $('creaseLayer').value.trim() || 'CORDONATURA' }),
+                base + '.dxf', 'application/dxf', 'Disegno CAD DXF', '.dxf');
+            } catch (e) { $('error').textContent = e.message; }
+          } else if (act === 'dup') {
+            const l = ensureIds(load()); const i = l.findIndex((x) => x.id === it.id);
             l.splice(i + 1, 0, { ...it, id: newId(), name: (it.name || 'Senza nome') + ' (copia)' });
-            save(l); renderList();
+            save(l); renderList(); update();
           } else if (act === 'del') {
             if (it.id === activeId) activeId = null;
-            save(load().filter((x) => x.id !== it.id)); renderList();
+            save(ensureIds(load()).filter((x) => x.id !== it.id)); renderList(); update();
           }
         };
       });
       $('list').appendChild(li);
     });
   }
+
   $('btnSave').onclick = () => {
     if (!current) return;
-    const it = { ...snapshot(), id: newId() };
-    save([it, ...load()]); activeId = it.id; renderList();
+    const it = { ...snapshotFromForm(current.params.dimMode), id: newId(), nestQty: 1 };
+    save([it, ...load()]); activeId = it.id; renderList(); updateNestBadge();
   };
   $('btnUpdate').onclick = () => {
     if (!current || !activeId) return;
-    save(load().map((x) => (x.id === activeId ? { ...snapshot(), id: activeId } : x))); renderList();
+    save(load().map((x) => (x.id === activeId ? { ...snapshotFromForm(current.params.dimMode), id: activeId, nestQty: x.nestQty ?? 1 } : x)));
+    renderList(); update();
   };
-  $('btnNew').onclick = () => { activeId = null; $('name').value = ''; $('name').focus(); renderList(); };
+  $('btnNew').onclick = () => { activeId = null; $('name').value = ''; $('name').focus(); if (mode === 'nest') setMode('single'); renderList(); };
 
   $('btnExport').onclick = () => {
     const l = load();
@@ -1434,13 +2227,15 @@ button.mini { padding:4px 8px; font-size:12px; }
     file.text().then((txt) => {
       const imported = JSON.parse(txt);
       if (!Array.isArray(imported)) throw new Error();
-      save(ensureIds(imported).concat(load())); renderList();
+      save(ensureIds(imported).concat(load())); renderList(); update();
     }).catch(() => { $('error').textContent = 'File della lista non valido.'; });
     ev.target.value = '';
   };
 
   document.querySelectorAll('input, select').forEach((el) => {
-    if (el !== tPreset) el.addEventListener('input', update);
+    if (el !== tPreset && el !== sheetPreset && el.id !== 'fileImport' && el.id !== 'exportScope') {
+      el.addEventListener('input', update);
+    }
   });
   $('storeNote').style.display = persistent ? 'none' : '';
   renderList();

@@ -4,98 +4,153 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scatole in cartone – File di taglio per plotter</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header>
     <h1>📦 Scatole in cartone</h1>
-    <span class="sub">Fustellato FEFCO per plotter da taglio (Elitron)</span>
+    <span class="sub">Fustellato FEFCO e nesting per plotter da taglio (Elitron)</span>
+    <nav class="mode-tabs" aria-label="Modalità">
+      <button type="button" id="tabSingle" class="tab active">📦 Singola scatola</button>
+      <button type="button" id="tabNest" class="tab">🧩 Nesting su lastra <span id="nestBadge"></span></button>
+    </nav>
   </header>
 
   <main>
     <section class="panel" aria-label="Parametri">
-      <h2>Scatola</h2>
-      <label>Nome / commessa
-        <input id="name" type="text" placeholder="es. Cliente Rossi">
-      </label>
-      <label>Tipo (catalogo FEFCO)
-        <select id="type">
-          <optgroup label="Serie 02 – Americane e astucci a fessura">
-            <option value="0201">FEFCO 0201 – Americana standard</option>
-            <option value="0204">FEFCO 0204 – Americana tutte le alette a metà (L/2 e P/2)</option>
-            <option value="0202">FEFCO 0202 – Americana alette parz. sovrapposte</option>
-            <option value="0203">FEFCO 0203 – Americana alette sovrapposte (FOL)</option>
-            <option value="hsc">FEFCO 0200 – Americana aperta (alette solo sopra)</option>
-            <option value="0211">FEFCO 0211 – Astuccio chiusura a incastro sopra/sotto</option>
-            <option value="0215">FEFCO 0215 – Astuccio incastro + fondo coda di rondine</option>
-          </optgroup>
-          <optgroup label="Serie 04 – Fustellate a libro, a croce e vassoi">
-            <option value="0427">FEFCO 0427 – Scatola a libro / e-commerce (senza colla)</option>
-            <option value="0401">FEFCO 0401 – Cartella a croce (libri, quadri, lastre)</option>
-            <option value="tray">FEFCO 0458 – Vassoio aperto (con linguette)</option>
-            <option value="hinge">FEFCO 0422 – Scatola con coperchio incernierato</option>
-          </optgroup>
-          <optgroup label="Serie 03 / 05 – Coperchi separati e manicotti">
-            <option value="lid">FEFCO 0330 – Fondo + coperchio separato</option>
-            <option value="sleeve">FEFCO 0501 – Manicotto / fascia scorrevole</option>
-          </optgroup>
-          <optgroup label="Serie 07 – Fondo automatico">
-            <option value="0711">FEFCO 0711 – Scatola a fondo automatico (crash-lock)</option>
-          </optgroup>
-          <optgroup label="Serie 09 – Divisori e interni">
-            <option value="0901">FEFCO 0901 – Falda / separatore piano interno</option>
-            <option value="0933">FEFCO 0933 – Alveare / divisori a incastro</option>
-          </optgroup>
-        </select>
-      </label>
-
-      <label id="innerMeetWrap" class="chk" style="margin:0 0 10px; font-size:12.5px">
-        <input id="innerMeet" type="checkbox" checked>
-        <span>Porta a metà anche le alette interne sui lati P (<b>L/2</b> – togli la spunta per 4 alette uguali <b>P/2</b>)</span>
-      </label>
-
-      <div class="seg" id="dimModeRow" role="group" aria-label="Riferimento misure">
-        <label><input type="radio" name="dimMode" value="inner" checked> Misure interne</label>
-        <label><input type="radio" name="dimMode" value="outer"> Misure esterne</label>
-      </div>
-
-      <div class="dim-guide" aria-hidden="true">
-        <svg viewBox="0 0 116 64" width="104" height="58">
-          <polygon points="16,22 66,12 100,24 50,34" fill="#f5ead8" stroke="#7a7266" stroke-width="1.2"/>
-          <polygon points="16,22 50,34 50,56 16,44" fill="#eadbc3" stroke="#7a7266" stroke-width="1.2"/>
-          <polygon points="50,34 100,24 100,46 50,56" fill="#dfd0b6" stroke="#7a7266" stroke-width="1.2"/>
-          <text x="28" y="57" font-size="10" font-weight="700" fill="#b8742a">P</text>
-          <text x="76" y="57" font-size="10" font-weight="700" fill="#b8742a">L</text>
-          <text x="104" y="38" font-size="10" font-weight="700" fill="#2b2620">H</text>
-        </svg>
-        <span>Ordine standard <b>FEFCO (L × P × H)</b>:<br><b>L × P</b> = pianta/bocca della scatola · <b>H</b> = altezza verticale</span>
-      </div>
-
-      <div class="row3">
-        <label>Lunghezza L (mm)<input id="L" type="number" min="1" step="0.5" value="300"></label>
-        <label>Larghezza P (mm)<input id="P" type="number" min="1" step="0.5" value="150"></label>
-        <label id="wrapH">Altezza H (mm)<input id="H" type="number" min="1" step="0.5" value="200"></label>
-      </div>
-
-      <div id="swapBanner" class="warn-box" style="display:none">
-        <span id="swapText"></span>
-        <button type="button" id="btnSwapLP">⇄ Scambia L e P</button>
-      </div>
-
-      <div class="row2" id="gridOpts" style="display:none">
-        <label>Celle in lunghezza L<input id="cellsL" type="number" min="2" max="20" step="1" value="3"></label>
-        <label>Celle in larghezza P<input id="cellsP" type="number" min="2" max="20" step="1" value="2"></label>
-      </div>
-
-      <p class="hint" id="dimHint"></p>
-
-      <h2>Cartone</h2>
-      <div class="row2">
-        <label>Spessore
-          <select id="tPreset"></select>
+      <!-- PANNELLO SINGOLA SCATOLA -->
+      <div id="singleControls">
+        <h2>Scatola</h2>
+        <label>Nome / commessa
+          <input id="name" type="text" placeholder="es. Cliente Rossi">
         </label>
-        <label>Spessore (mm)
-          <input id="t" type="number" min="0.3" step="0.1" value="3">
+        <label>Tipo (catalogo FEFCO)
+          <select id="type">
+            <optgroup label="Serie 02 – Americane e astucci a fessura">
+              <option value="0201">FEFCO 0201 – Americana standard</option>
+              <option value="0204">FEFCO 0204 – Americana tutte le alette a metà (L/2 e P/2)</option>
+              <option value="0202">FEFCO 0202 – Americana alette parz. sovrapposte</option>
+              <option value="0203">FEFCO 0203 – Americana alette sovrapposte (FOL)</option>
+              <option value="hsc">FEFCO 0200 – Americana aperta (alette solo sopra)</option>
+              <option value="0211">FEFCO 0211 – Astuccio chiusura a incastro sopra/sotto</option>
+              <option value="0215">FEFCO 0215 – Astuccio incastro + fondo coda di rondine</option>
+            </optgroup>
+            <optgroup label="Serie 04 – Fustellate a libro, a croce e vassoi">
+              <option value="0427">FEFCO 0427 – Scatola a libro / e-commerce (senza colla)</option>
+              <option value="0401">FEFCO 0401 – Cartella a croce (libri, quadri, lastre)</option>
+              <option value="tray">FEFCO 0458 – Vassoio aperto (con linguette)</option>
+              <option value="hinge">FEFCO 0422 – Scatola con coperchio incernierato</option>
+            </optgroup>
+            <optgroup label="Serie 03 / 05 – Coperchi separati e manicotti">
+              <option value="lid">FEFCO 0330 – Fondo + coperchio separato</option>
+              <option value="sleeve">FEFCO 0501 – Manicotto / fascia scorrevole</option>
+            </optgroup>
+            <optgroup label="Serie 07 – Fondo automatico">
+              <option value="0711">FEFCO 0711 – Scatola a fondo automatico (crash-lock)</option>
+            </optgroup>
+            <optgroup label="Serie 09 – Divisori e interni">
+              <option value="0901">FEFCO 0901 – Falda / separatore piano interno</option>
+              <option value="0933">FEFCO 0933 – Alveare / divisori a incastro</option>
+            </optgroup>
+          </select>
+        </label>
+
+        <label id="innerMeetWrap" class="chk" style="margin:0 0 10px; font-size:12.5px">
+          <input id="innerMeet" type="checkbox" checked>
+          <span>Porta a metà anche le alette interne sui lati P (<b>L/2</b> – togli la spunta per 4 alette uguali <b>P/2</b>)</span>
+        </label>
+
+        <div class="seg" id="dimModeRow" role="group" aria-label="Riferimento misure">
+          <label><input type="radio" name="dimMode" value="inner" checked> Misure interne</label>
+          <label><input type="radio" name="dimMode" value="outer"> Misure esterne</label>
+        </div>
+
+        <div class="dim-guide" aria-hidden="true">
+          <svg viewBox="0 0 116 64" width="104" height="58">
+            <polygon points="16,22 66,12 100,24 50,34" fill="#f5ead8" stroke="#7a7266" stroke-width="1.2"/>
+            <polygon points="16,22 50,34 50,56 16,44" fill="#eadbc3" stroke="#7a7266" stroke-width="1.2"/>
+            <polygon points="50,34 100,24 100,46 50,56" fill="#dfd0b6" stroke="#7a7266" stroke-width="1.2"/>
+            <text x="28" y="57" font-size="10" font-weight="700" fill="#b8742a">P</text>
+            <text x="76" y="57" font-size="10" font-weight="700" fill="#b8742a">L</text>
+            <text x="104" y="38" font-size="10" font-weight="700" fill="#2b2620">H</text>
+          </svg>
+          <span>Ordine standard <b>FEFCO (L × P × H)</b>:<br><b>L × P</b> = pianta/bocca della scatola · <b>H</b> = altezza verticale</span>
+        </div>
+
+        <div class="row3">
+          <label>Lunghezza L (mm)<input id="L" type="number" min="1" step="0.5" value="300"></label>
+          <label>Larghezza P (mm)<input id="P" type="number" min="1" step="0.5" value="150"></label>
+          <label id="wrapH">Altezza H (mm)<input id="H" type="number" min="1" step="0.5" value="200"></label>
+        </div>
+
+        <div id="swapBanner" class="warn-box" style="display:none">
+          <span id="swapText"></span>
+          <button type="button" id="btnSwapLP">⇄ Scambia L e P</button>
+        </div>
+
+        <div class="row2" id="gridOpts" style="display:none">
+          <label>Celle in lunghezza L<input id="cellsL" type="number" min="2" max="20" step="1" value="3"></label>
+          <label>Celle in larghezza P<input id="cellsP" type="number" min="2" max="20" step="1" value="2"></label>
+        </div>
+
+        <p class="hint" id="dimHint"></p>
+
+        <h2>Cartone</h2>
+        <div class="row2">
+          <label>Spessore
+            <select id="tPreset"></select>
+          </label>
+          <label>Spessore (mm)
+            <input id="t" type="number" min="0.3" step="0.1" value="3">
+          </label>
+        </div>
+      </div>
+
+      <!-- PANNELLO NESTING SU LASTRA -->
+      <div id="nestControls" style="display:none">
+        <h2>Lastra di cartone</h2>
+        <label>Formato lastra rapido
+          <select id="sheetPreset">
+            <option value="2400x1600">2400 × 1600 mm – lastra standard</option>
+            <option value="3000x2000">3000 × 2000 mm – lastra grande / Elitron</option>
+            <option value="2500x1250">2500 × 1250 mm</option>
+            <option value="2000x1400">2000 × 1400 mm</option>
+            <option value="1600x1200">1600 × 1200 mm</option>
+            <option value="1200x800">1200 × 800 mm – formato pallet</option>
+            <option value="1000x700">1000 × 700 mm</option>
+            <option value="custom">Personalizzato</option>
+          </select>
+        </label>
+        <div class="row2">
+          <label>Larghezza lastra (mm)<input id="sheetW" type="number" min="50" step="1" value="2400"></label>
+          <label>Altezza lastra (mm)<input id="sheetH" type="number" min="50" step="1" value="1600"></label>
+        </div>
+        <button type="button" id="btnSwapSheet" class="ghost" style="margin:0 0 10px; padding:6px">⇄ Ruota lastra (scambia larghezza/altezza)</button>
+
+        <h2>Piazzamento</h2>
+        <div class="row2">
+          <label>Margine bordo (mm)<input id="sheetMargin" type="number" min="0" step="1" value="10"></label>
+          <label>Distanza tra pezzi (mm)<input id="sheetGap" type="number" min="0" step="1" value="10"></label>
+        </div>
+        <label class="chk" style="margin:4px 0 10px; font-size:12.5px">
+          <input id="allowRotate" type="checkbox" checked>
+          <span>Consenti rotazione 90° dei pezzi (deseleziona per bloccare il verso dell'onda)</span>
+        </label>
+
+        <p class="hint">Imposta le quantità (<b>pz</b>) nella colonna <b>Scatole salvate</b> a destra per combinare una o più scatole sulla lastra.</p>
+        <div class="actions" style="margin-bottom:8px">
+          <button type="button" id="btnAllOne" class="mini">Tutte a 1 pz</button>
+          <button type="button" id="btnClearQty" class="mini">Azzera quantità</button>
+        </div>
+        <button type="button" id="btnAddCurrentToNest" class="ghost" style="margin:0 0 10px; display:none">＋ Salva scatola corrente e aggiungi 1 pz</button>
+
+        <div id="nestWarn" class="warn-box" style="display:none"></div>
+
+        <label id="exportScopeWrap" style="display:none">Esportazione multi-lastra
+          <select id="exportScope">
+            <option value="all">Tutte le lastre in un unico file</option>
+            <option value="current">Solo la lastra selezionata a video</option>
+          </select>
         </label>
       </div>
 
@@ -115,7 +170,7 @@
           <label>Layer taglio (DXF)<input id="cutLayer" type="text" value="TAGLIO"></label>
           <label>Layer cordonatura (DXF)<input id="creaseLayer" type="text" value="CORDONATURA"></label>
         </div>
-        <label class="chk"><input id="label" type="checkbox"> Scrivi didascalia nel PDF (fuori dal fustellato)</label>
+        <label class="chk"><input id="label" type="checkbox"> Scrivi didascalia nel PDF</label>
       </details>
 
       <div class="dest-box" id="destBox">
@@ -136,18 +191,22 @@
         <button id="btnDxf">⬇ Salva DXF</button>
       </div>
       <div id="dlArea" class="dl" aria-live="polite"></div>
-      <button id="btnUpdate" class="ghost" style="display:none"></button>
-      <button id="btnSave" class="ghost">💾 Salva nella lista</button>
+      <div id="saveRow">
+        <button id="btnUpdate" class="ghost" style="display:none"></button>
+        <button id="btnSave" class="ghost">💾 Salva nella lista</button>
+      </div>
       <p class="error" id="error" role="alert"></p>
     </section>
 
     <section class="preview" aria-label="Anteprima">
       <div class="info" id="info"></div>
+      <div class="sheet-tabs" id="sheetTabs" style="display:none"></div>
       <div class="canvas" id="canvas"></div>
       <div class="legend">
         <span><i class="l cut"></i> Taglio</span>
         <span><i class="l crease"></i> Cordonatura</span>
-        <label class="chk" style="margin-left:auto"><input id="showDims" type="checkbox" checked> Quote a video (non esportate)</label>
+        <span id="sheetLegend" style="display:none"><i class="l sheet"></i> Bordo lastra</span>
+        <label class="chk" style="margin-left:auto"><input id="showDims" type="checkbox" checked> Quote / nomi a video (non esportati)</label>
       </div>
     </section>
 
@@ -165,8 +224,9 @@
     </section>
   </main>
 
-  <script src="js/geometry.js?v=4"></script>
-  <script src="js/export.js?v=4"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/geometry.js?v=5"></script>
+  <script src="js/nesting.js?v=5"></script>
+  <script src="js/export.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>

@@ -48,10 +48,14 @@
   PRESETS.forEach(([v, l]) => tPreset.add(new Option(l, v)));
   tPreset.add(new Option('Personalizzato', 'custom'));
 
+  let mode = 'single'; // 'single' | 'nest'
   let current = null;
+  let currentNest = null;
+  let activeSheet = 1;
 
   const num = (id) => parseFloat($(id).value);
   const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('it-IT');
+  const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   function params() {
     const t = num('t');
@@ -64,6 +68,38 @@
       tab: num('tab'), clearance: num('clearance'), lidHeight: num('lidHeight'),
       overlap: num('overlap'), cellsL: Math.round(num('cellsL')), cellsP: Math.round(num('cellsP')),
       innerMeet: $('innerMeet').checked,
+    };
+  }
+
+  function itemToParams(it) {
+    const t = parseFloat(it.t) || 3;
+    const slotStr = (it.slot ?? '').toString().trim();
+    return {
+      type: it.type || '0201',
+      dimMode: it.dimMode || 'inner',
+      L: parseFloat(it.L) || 300,
+      P: parseFloat(it.P) || 150,
+      H: parseFloat(it.H) || 200,
+      t,
+      glue: parseFloat(it.glue ?? 30),
+      slot: slotStr === '' ? 2 * t : parseFloat(slotStr),
+      tab: parseFloat(it.tab ?? 25),
+      clearance: parseFloat(it.clearance ?? 0.5),
+      lidHeight: parseFloat(it.lidHeight ?? 30),
+      overlap: parseFloat(it.overlap ?? 30),
+      cellsL: Math.round(parseFloat(it.cellsL ?? 3)),
+      cellsP: Math.round(parseFloat(it.cellsP ?? 2)),
+      innerMeet: it.innerMeet !== undefined ? !!it.innerMeet : true,
+    };
+  }
+
+  function sheetOpts() {
+    return {
+      sheetW: num('sheetW'),
+      sheetH: num('sheetH'),
+      margin: num('sheetMargin'),
+      gap: num('sheetGap'),
+      allowRotate: $('allowRotate').checked,
     };
   }
 
@@ -126,16 +162,81 @@
       ${dimOverlay(result, padL, padT, fs)}</svg>`;
   }
 
+  function svgNest(nest, sheetIdx) {
+    const sh = nest.sheets.find((s) => s.index === sheetIdx) || nest.sheets[0];
+    const showD = $('showDims').checked;
+    const W = nest.sheetW, H = nest.sheetH, m = nest.margin;
+    const fs = Math.max(14, Math.min(38, Math.max(W, H) * 0.017));
+    const padL = showD ? Math.round(fs * 1.2) : 14;
+    const padT = showD ? Math.round(fs * 2.1) : 14;
+    const padB = 16;
+    const vw = W + 2 * padL, vh = H + padT + padB;
+
+    let body = `<rect x="${padL}" y="${padT}" width="${W}" height="${H}" fill="#fdfaf3" stroke="#555" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+    if (m > 0 && W > 2 * m && H > 2 * m) {
+      body += `<rect x="${padL + m}" y="${padT + m}" width="${W - 2 * m}" height="${H - 2 * m}" fill="none" stroke="#bbb" stroke-dasharray="6 4" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    }
+    if (sh) {
+      const d = (p) => 'M' + p.pts.map(([x, y]) => `${x + padL} ${y + padT}`).join(' L') + (p.closed ? ' Z' : '');
+      body += sh.paths.filter((p) => p.layer === 'crease')
+        .map((p) => `<path d="${d(p)}" stroke="#13e" stroke-width="1.15" vector-effect="non-scaling-stroke"/>`).join('');
+      body += sh.paths.filter((p) => p.layer === 'cut')
+        .map((p) => `<path d="${d(p)}" stroke="#e11" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`).join('');
+      if (showD) {
+        const fsLbl = fs * 0.85;
+        body += `<g font-size="${fsLbl}" font-family="system-ui,sans-serif" fill="#3a332b" text-anchor="middle" stroke="none">`;
+        for (const pl of sh.placements) {
+          if (pl.w < fsLbl * 3 || pl.h < fsLbl * 1.4) continue;
+          const cx = padL + pl.x + pl.w / 2;
+          const cy = padT + pl.y + pl.h / 2 + fsLbl * 0.32;
+          const tag = `${escHtml(pl.name)} #${pl.copyIndex}${pl.rotated ? ' (90°)' : ''}`;
+          body += `<text x="${cx}" y="${cy}">${tag}</text>`;
+        }
+        body += `</g>`;
+      }
+    }
+    if (showD) {
+      const yTop = fs * 1.3;
+      const sw = Math.max(1, fs * 0.07);
+      body += `<g stroke="#6b6257" fill="#4a433b" font-size="${fs}" font-family="system-ui,sans-serif" text-anchor="middle">`;
+      body += `<line x1="${padL}" y1="${yTop}" x2="${padL + W}" y2="${yTop}" stroke-width="${sw}"/>`;
+      body += `<text x="${padL + W / 2}" y="${fs * 0.98}" stroke="none">Lastra ${fmt(W)} × ${fmt(H)} mm</text>`;
+      body += `</g>`;
+    }
+    return `<svg viewBox="0 0 ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linejoin="round">${body}</svg>`;
+  }
+
   function dimsText(p) {
     if (p.type === '0901') return `${fmt(p.L)}×${fmt(p.P)} mm`;
     if (p.type === '0933') return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm (${p.cellsL}×${p.cellsP})`;
     return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm`;
   }
 
-  function update() {
+  /* --- Archivio scatole salvate --- */
+  const FIELDS = ['name', 'type', 'L', 'P', 'H', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'cutLayer', 'creaseLayer'];
+  let mem = [];
+  let persistent = true;
+  try { localStorage.setItem(STORE + '-test', '1'); localStorage.removeItem(STORE + '-test'); } catch (e) { persistent = false; }
+  const load = () => {
+    if (persistent) { try { const v = JSON.parse(localStorage.getItem(STORE)); return Array.isArray(v) ? v : []; } catch (e) { persistent = false; } }
+    return mem;
+  };
+  const save = (l) => {
+    mem = l;
+    if (persistent) { try { localStorage.setItem(STORE, JSON.stringify(l)); } catch (e) { persistent = false; } }
+    $('storeNote').style.display = persistent ? 'none' : '';
+  };
+
+  function updateNestBadge() {
+    const tot = load().reduce((s, it) => s + Math.max(0, Math.floor(it.nestQty || 0)), 0);
+    $('nestBadge').textContent = tot > 0 ? `${tot} pz` : '';
+  }
+
+  function updateSingle() {
     const p = params();
     const err = validate(p);
     $('error').textContent = err;
+    $('sheetTabs').style.display = 'none';
 
     const canInnerMeet = p.type === '0201' || p.type === 'hsc';
     const hasGlue = ['0201', '0202', '0203', '0204', 'hsc', 'sleeve', '0211', '0215', '0711'].includes(p.type);
@@ -195,6 +296,125 @@
     }
   }
 
+  function updateNest() {
+    const so = sheetOpts();
+    $('error').textContent = '';
+    $('nestWarn').style.display = 'none';
+    $('slotOpts').style.display = 'none';
+    $('overlapOpt').style.display = 'none';
+    $('lidOpts').style.display = 'none';
+    $('tabOpt').style.display = 'none';
+    if (!isFinite(so.sheetW) || !isFinite(so.sheetH) || so.sheetW <= 0 || so.sheetH <= 0 ||
+        !isFinite(so.margin) || so.margin < 0 || !isFinite(so.gap) || so.gap < 0) {
+      $('error').textContent = 'Controlla le misure della lastra, margine e distanza.';
+      currentNest = null;
+      return;
+    }
+    const saved = load();
+    $('btnAddCurrentToNest').style.display = saved.length === 0 ? '' : 'none';
+
+    const selected = [];
+    const thicknesses = new Set();
+    const buildErrors = [];
+
+    for (const it of saved) {
+      const q = Math.max(0, Math.floor(it.nestQty || 0));
+      if (!q) continue;
+      try {
+        const p = itemToParams(it);
+        const blank = Geometry.build(p);
+        selected.push({ id: it.id, name: it.name || 'Senza nome', blank, qty: q });
+        thicknesses.add(p.t);
+      } catch (e) {
+        buildErrors.push(`${it.name || 'Senza nome'}: ${e.message}`);
+      }
+    }
+
+    if (thicknesses.size > 1) {
+      $('nestWarn').style.display = '';
+      $('nestWarn').textContent = `Attenzione: stai combinando scatole con spessori diversi (${[...thicknesses].map(fmt).join(' mm, ')} mm) sulla stessa lastra.`;
+    }
+
+    try {
+      currentNest = Nesting.pack(selected, so);
+    } catch (e) {
+      currentNest = null;
+      $('error').textContent = e.message;
+      return;
+    }
+
+    const errs = [...buildErrors];
+    if (currentNest.oversized.length) {
+      for (const o of currentNest.oversized) {
+        errs.push(`«${o.name}» (${fmt(o.width)}×${fmt(o.height)} mm) non entra nella lastra utile ${fmt(so.sheetW - 2 * so.margin)}×${fmt(so.sheetH - 2 * so.margin)} mm.`);
+      }
+    }
+    $('error').textContent = errs.join(' ');
+
+    const nSheets = currentNest.sheets.length;
+    if (activeSheet > nSheets) activeSheet = Math.max(1, nSheets);
+    $('exportScopeWrap').style.display = nSheets > 1 ? '' : 'none';
+
+    if (nSheets > 1) {
+      $('sheetTabs').style.display = '';
+      $('sheetTabs').innerHTML = '';
+      for (const sh of currentNest.sheets) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = sh.index === activeSheet ? 'active' : '';
+        b.textContent = `Lastra ${sh.index} (${sh.placements.length} pz · ${fmt(sh.efficiency)}%)`;
+        b.onclick = () => { activeSheet = sh.index; updateNest(); };
+        $('sheetTabs').appendChild(b);
+      }
+    } else {
+      $('sheetTabs').style.display = 'none';
+    }
+
+    if (!nSheets) {
+      $('info').innerHTML = `<span>Lastra: <b>${fmt(so.sheetW)} × ${fmt(so.sheetH)} mm</b></span>` +
+        `<span>Seleziona almeno <b>1 pz</b> nelle Scatole salvate a destra per calcolare il nesting.</span>`;
+    } else {
+      const waste = Math.max(0, 100 - currentNest.efficiency);
+      $('info').innerHTML =
+        `<span>Lastre usate: <b>${nSheets}</b> (${fmt(so.sheetW)}×${fmt(so.sheetH)} mm)</span>` +
+        `<span>Pezzi piazzati: <b>${currentNest.totalPlaced}</b></span>` +
+        `<span>Resa media: <b>${fmt(currentNest.efficiency)}%</b> · Sfrido: <b>${fmt(waste)}%</b></span>`;
+    }
+    $('canvas').innerHTML = svgNest(currentNest, activeSheet);
+  }
+
+  function update() {
+    updateNestBadge();
+    if (mode === 'nest') updateNest();
+    else updateSingle();
+  }
+
+  function setMode(nextMode) {
+    mode = nextMode;
+    $('tabSingle').classList.toggle('active', mode === 'single');
+    $('tabNest').classList.toggle('active', mode === 'nest');
+    $('singleControls').style.display = mode === 'single' ? '' : 'none';
+    $('nestControls').style.display = mode === 'nest' ? '' : 'none';
+    $('saveRow').style.display = mode === 'single' ? '' : 'none';
+    $('sheetLegend').style.display = mode === 'nest' ? '' : 'none';
+    $('btnPdf').textContent = mode === 'nest' ? '⬇ Salva PDF Lastra' : '⬇ Salva PDF';
+    $('btnDxf').textContent = mode === 'nest' ? '⬇ Salva DXF Lastra' : '⬇ Salva DXF';
+
+    if (mode === 'nest') {
+      // Se ci sono scatole salvate ma tutte a 0 pz, imposta 1 pz al primo ingresso
+      const items = load();
+      if (items.length && items.every((it) => !(it.nestQty > 0))) {
+        const updated = items.map((it) => ({ ...it, nestQty: 1 }));
+        save(updated);
+        renderList();
+      }
+    }
+    update();
+  }
+
+  $('tabSingle').onclick = () => setMode('single');
+  $('tabNest').onclick = () => setMode('nest');
+
   $('btnSwapLP').onclick = () => {
     const tmp = $('L').value;
     $('L').value = $('P').value;
@@ -202,7 +422,58 @@
     update();
   };
 
+  /* --- Controlli lastra --- */
+  const sheetPreset = $('sheetPreset');
+  sheetPreset.onchange = () => {
+    if (sheetPreset.value !== 'custom') {
+      const [w, h] = sheetPreset.value.split('x');
+      $('sheetW').value = w;
+      $('sheetH').value = h;
+      update();
+    }
+  };
+  const syncSheetPreset = () => {
+    const key = `${num('sheetW')}x${num('sheetH')}`;
+    const found = [...sheetPreset.options].some((o) => o.value === key);
+    sheetPreset.value = found ? key : 'custom';
+  };
+  $('sheetW').addEventListener('input', syncSheetPreset);
+  $('sheetH').addEventListener('input', syncSheetPreset);
+
+  $('btnSwapSheet').onclick = () => {
+    const tmp = $('sheetW').value;
+    $('sheetW').value = $('sheetH').value;
+    $('sheetH').value = tmp;
+    syncSheetPreset();
+    update();
+  };
+  $('btnAllOne').onclick = () => {
+    save(load().map((it) => ({ ...it, nestQty: Math.max(1, Math.floor(it.nestQty || 0)) || 1 })));
+    // Se erano già >=1 imposta tutte a 1
+    save(load().map((it) => ({ ...it, nestQty: 1 })));
+    renderList(); update();
+  };
+  $('btnClearQty').onclick = () => {
+    save(load().map((it) => ({ ...it, nestQty: 0 })));
+    renderList(); update();
+  };
+  $('btnAddCurrentToNest').onclick = () => {
+    try {
+      const p = params();
+      Geometry.build(p);
+      const it = { ...snapshotFromForm(p.dimMode), id: newId(), nestQty: 1 };
+      save([it, ...load()]);
+      renderList(); update();
+    } catch (e) {
+      $('error').textContent = e.message;
+    }
+  };
+
   function fileBase() {
+    if (mode === 'nest' && currentNest) {
+      const only = currentNest.sheets.length > 1 && $('exportScope').value === 'current' ? `_pag${activeSheet}` : '';
+      return `nesting_${currentNest.sheetW}x${currentNest.sheetH}_${currentNest.totalPlaced}pz${only}`;
+    }
     const p = current.params;
     const n = ($('name').value.trim() || 'scatola').replace(/[^\w\-]+/g, '_');
     const dims = p.type === '0901' ? `${p.L}x${p.P}` : `${p.L}x${p.P}x${p.H}`;
@@ -215,7 +486,7 @@
   let targetDir = null;
 
   const FS_DB = 'scatole-plotter-fs';
-  function idbOp(mode, fn) {
+  function idbOp(modeDb, fn) {
     return new Promise((resolve) => {
       try {
         const req = indexedDB.open(FS_DB, 1);
@@ -223,7 +494,7 @@
         req.onerror = () => resolve(null);
         req.onsuccess = () => {
           const db = req.result;
-          const tx = db.transaction('kv', mode);
+          const tx = db.transaction('kv', modeDb);
           const st = tx.objectStore('kv');
           fn(st, resolve);
         };
@@ -314,7 +585,6 @@
   }
 
   async function download(bytes, name, mime, extDesc, ext) {
-    // 1) Se l'utente ha impostato una cartella fissa (es. cartella plotter Elitron)
     if (targetDir) {
       try {
         let perm = await targetDir.queryPermission({ mode: 'readwrite' });
@@ -331,7 +601,6 @@
         if (e && e.name === 'AbortError') return;
       }
     }
-    // 2) Finestra nativa «Salva con nome…» per scegliere qualsiasi cartella
     if (canSavePicker && $('askWhere').checked) {
       try {
         const fh = await window.showSaveFilePicker({
@@ -347,20 +616,42 @@
         if (e && e.name === 'AbortError') return;
       }
     }
-    // 3) Fallback download classico del browser
     fallbackDownload(bytes, name, mime);
   }
 
   $('btnPdf').onclick = () => {
+    if (mode === 'nest') {
+      if (!currentNest || !currentNest.sheets.length) {
+        $('error').textContent = 'Nessun pezzo piazzato sulla lastra da esportare.';
+        return;
+      }
+      const onlySheet = currentNest.sheets.length > 1 && $('exportScope').value === 'current' ? activeSheet : null;
+      const bytes = Export.sheetsToPDF(currentNest, { label: $('label').checked, title: fileBase(), onlySheet });
+      download(bytes, fileBase() + '.pdf', 'application/pdf', 'Documento PDF', '.pdf');
+      return;
+    }
     if (!current) return;
     const p = current.params;
     const label = $('label').checked
       ? `${$('name').value || 'Scatola'} - ${TYPE_NAMES[p.type]} LxPxH ${dimsText(p)} - cartone ${p.t} mm` : null;
     download(Export.toPDF(current, { margin: 10, label, title: fileBase() }), fileBase() + '.pdf', 'application/pdf', 'Documento PDF', '.pdf');
   };
+
   $('btnDxf').onclick = () => {
+    const cutL = $('cutLayer').value.trim() || 'TAGLIO';
+    const creaseL = $('creaseLayer').value.trim() || 'CORDONATURA';
+    if (mode === 'nest') {
+      if (!currentNest || !currentNest.sheets.length) {
+        $('error').textContent = 'Nessun pezzo piazzato sulla lastra da esportare.';
+        return;
+      }
+      const onlySheet = currentNest.sheets.length > 1 && $('exportScope').value === 'current' ? activeSheet : null;
+      const bytes = Export.sheetsToDXF(currentNest, { cutLayer: cutL, creaseLayer: creaseL, onlySheet });
+      download(bytes, fileBase() + '.dxf', 'application/dxf', 'Disegno CAD DXF', '.dxf');
+      return;
+    }
     if (!current) return;
-    download(Export.toDXF(current, { cutLayer: $('cutLayer').value.trim() || 'TAGLIO', creaseLayer: $('creaseLayer').value.trim() || 'CORDONATURA' }),
+    download(Export.toDXF(current, { cutLayer: cutL, creaseLayer: creaseL }),
       fileBase() + '.dxf', 'application/dxf', 'Disegno CAD DXF', '.dxf');
   };
 
@@ -372,26 +663,12 @@
   });
   tPreset.value = '3';
 
-  /* --- lista salvata --- */
-  const FIELDS = ['name', 'type', 'L', 'P', 'H', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'cutLayer', 'creaseLayer'];
-  let mem = [];
-  let persistent = true;
-  try { localStorage.setItem(STORE + '-test', '1'); localStorage.removeItem(STORE + '-test'); } catch (e) { persistent = false; }
-  const load = () => {
-    if (persistent) { try { const v = JSON.parse(localStorage.getItem(STORE)); return Array.isArray(v) ? v : []; } catch (e) { persistent = false; } }
-    return mem;
-  };
-  const save = (l) => {
-    mem = l;
-    if (persistent) { try { localStorage.setItem(STORE, JSON.stringify(l)); } catch (e) { persistent = false; } }
-    $('storeNote').style.display = persistent ? 'none' : '';
-  };
-
+  /* --- gestione lista salvata --- */
   let activeId = null;
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const ensureIds = (l) => l.map((it) => (it.id ? it : { ...it, id: newId() }));
-  const snapshot = () => {
-    const it = { dimMode: current.params.dimMode, innerMeet: $('innerMeet').checked };
+  const snapshotFromForm = (dimMode) => {
+    const it = { dimMode, innerMeet: $('innerMeet').checked };
     FIELDS.forEach((f) => { it[f] = $(f).value; });
     return it;
   };
@@ -402,17 +679,25 @@
     return `${TYPE_NAMES[it.type] || it.type} ${dims}${grid} – ${it.t} mm${ext}`;
   };
 
+  function setItemQty(id, qty) {
+    const q = Math.max(0, Math.min(500, Math.floor(qty || 0)));
+    save(load().map((x) => (x.id === id ? { ...x, nestQty: q } : x)));
+    renderList();
+    update();
+  }
+
   function openItem(it) {
     FIELDS.forEach((f) => { if (it[f] !== undefined) $(f).value = it[f]; });
     if (it.innerMeet !== undefined) $('innerMeet').checked = !!it.innerMeet;
     document.querySelector(`input[name=dimMode][value=${it.dimMode || 'inner'}]`).checked = true;
     activeId = it.id;
     $('t').dispatchEvent(new Event('input'));
-    update(); renderList();
+    if (mode === 'nest') setMode('single');
+    else { update(); renderList(); }
   }
 
   function renderList() {
-    const items = load();
+    const items = ensureIds(load());
     $('empty').style.display = items.length ? 'none' : '';
     $('count').textContent = items.length ? `(${items.length})` : '';
     const active = items.find((it) => it.id === activeId);
@@ -420,41 +705,106 @@
     if (active) $('btnUpdate').textContent = '✏️ Aggiorna «' + (active.name || 'Senza nome') + '»';
     $('btnSave').textContent = active ? '💾 Salva come nuova' : '💾 Salva nella lista';
     $('list').innerHTML = '';
+
     items.forEach((it) => {
+      const q = Math.max(0, Math.floor(it.nestQty || 0));
       const li = document.createElement('li');
-      if (it.id === activeId) li.className = 'active';
-      li.innerHTML = '<b></b><div class="meta"></div><div class="btns"><button data-a="open">Apri</button><button data-a="pdf">PDF</button><button data-a="dxf">DXF</button><button data-a="dup">Duplica</button><button data-a="del">Elimina</button></div>';
+      if (mode === 'single' && it.id === activeId) li.className = 'active';
+      else if (mode === 'nest' && q > 0) li.className = 'nested';
+
+      let blankNote = '';
+      try {
+        const b = Geometry.build(itemToParams(it));
+        blankNote = ` · steso ${fmt(b.width)}×${fmt(b.height)}`;
+      } catch (e) {}
+
+      li.innerHTML =
+        '<b></b><div class="meta"></div>' +
+        '<div class="btns"><button data-a="open">Apri</button><button data-a="pdf">PDF</button><button data-a="dxf">DXF</button><button data-a="dup">Duplica</button><button data-a="del">Elimina</button></div>' +
+        '<div class="qty-row"><span>Lastra:</span>' +
+        '<button type="button" data-q="-1">−</button>' +
+        '<input type="number" min="0" max="500" step="1" aria-label="Quantità nesting">' +
+        '<button type="button" data-q="+1">＋</button><span>pz</span>' +
+        '<button type="button" class="fill-btn" data-q="fill" title="Calcola quanti pezzi di questa scatola entrano in 1 lastra">Max 1 lastra</button></div>';
+
       li.querySelector('b').textContent = it.name || 'Senza nome';
-      li.querySelector('.meta').textContent = labelOf(it);
-      li.querySelectorAll('button').forEach((b) => {
+      li.querySelector('.meta').textContent = labelOf(it) + blankNote;
+
+      const qInput = li.querySelector('input[type=number]');
+      qInput.value = q;
+      qInput.onchange = () => setItemQty(it.id, parseInt(qInput.value, 10));
+
+      li.querySelectorAll('button[data-q]').forEach((qb) => {
+        qb.onclick = () => {
+          const act = qb.dataset.q;
+          if (act === '-1') setItemQty(it.id, q - 1);
+          else if (act === '+1') {
+            setItemQty(it.id, q + 1);
+          } else if (act === 'fill') {
+            try {
+              const b = Geometry.build(itemToParams(it));
+              const maxN = Nesting.maxOnOneSheet(b, sheetOpts());
+              if (maxN <= 0) {
+                if (mode !== 'nest') setMode('nest');
+                $('error').textContent = `«${it.name || 'Senza nome'}» (${fmt(b.width)}×${fmt(b.height)} mm) non entra nella lastra impostata.`;
+                return;
+              }
+              save(load().map((x) => ({ ...x, nestQty: x.id === it.id ? maxN : 0 })));
+              renderList();
+              if (mode !== 'nest') setMode('nest');
+              else update();
+            } catch (e) {
+              $('error').textContent = e.message;
+            }
+          }
+        };
+      });
+
+      li.querySelectorAll('.btns button').forEach((b) => {
         b.onclick = () => {
           const act = b.dataset.a;
           if (act === 'open') openItem(it);
-          else if (act === 'pdf') { openItem(it); $('btnPdf').click(); }
-          else if (act === 'dxf') { openItem(it); $('btnDxf').click(); }
-          else if (act === 'dup') {
-            const l = load(); const i = l.findIndex((x) => x.id === it.id);
+          else if (act === 'pdf') {
+            try {
+              const p = itemToParams(it);
+              const res = { ...Geometry.build(p), params: p };
+              const base = `${(it.name || 'scatola').replace(/[^\w\-]+/g, '_')}_${p.type}_${p.L}x${p.P}x${p.H}_${p.t}mm`;
+              const lbl = $('label').checked ? `${it.name || 'Scatola'} - ${TYPE_NAMES[p.type]} LxPxH ${dimsText(p)} - cartone ${p.t} mm` : null;
+              download(Export.toPDF(res, { margin: 10, label: lbl, title: base }), base + '.pdf', 'application/pdf', 'Documento PDF', '.pdf');
+            } catch (e) { $('error').textContent = e.message; }
+          } else if (act === 'dxf') {
+            try {
+              const p = itemToParams(it);
+              const res = Geometry.build(p);
+              const base = `${(it.name || 'scatola').replace(/[^\w\-]+/g, '_')}_${p.type}_${p.L}x${p.P}x${p.H}_${p.t}mm`;
+              download(Export.toDXF(res, { cutLayer: $('cutLayer').value.trim() || 'TAGLIO', creaseLayer: $('creaseLayer').value.trim() || 'CORDONATURA' }),
+                base + '.dxf', 'application/dxf', 'Disegno CAD DXF', '.dxf');
+            } catch (e) { $('error').textContent = e.message; }
+          } else if (act === 'dup') {
+            const l = ensureIds(load()); const i = l.findIndex((x) => x.id === it.id);
             l.splice(i + 1, 0, { ...it, id: newId(), name: (it.name || 'Senza nome') + ' (copia)' });
-            save(l); renderList();
+            save(l); renderList(); update();
           } else if (act === 'del') {
             if (it.id === activeId) activeId = null;
-            save(load().filter((x) => x.id !== it.id)); renderList();
+            save(ensureIds(load()).filter((x) => x.id !== it.id)); renderList(); update();
           }
         };
       });
       $('list').appendChild(li);
     });
   }
+
   $('btnSave').onclick = () => {
     if (!current) return;
-    const it = { ...snapshot(), id: newId() };
-    save([it, ...load()]); activeId = it.id; renderList();
+    const it = { ...snapshotFromForm(current.params.dimMode), id: newId(), nestQty: 1 };
+    save([it, ...load()]); activeId = it.id; renderList(); updateNestBadge();
   };
   $('btnUpdate').onclick = () => {
     if (!current || !activeId) return;
-    save(load().map((x) => (x.id === activeId ? { ...snapshot(), id: activeId } : x))); renderList();
+    save(load().map((x) => (x.id === activeId ? { ...snapshotFromForm(current.params.dimMode), id: activeId, nestQty: x.nestQty ?? 1 } : x)));
+    renderList(); update();
   };
-  $('btnNew').onclick = () => { activeId = null; $('name').value = ''; $('name').focus(); renderList(); };
+  $('btnNew').onclick = () => { activeId = null; $('name').value = ''; $('name').focus(); if (mode === 'nest') setMode('single'); renderList(); };
 
   $('btnExport').onclick = () => {
     const l = load();
@@ -467,13 +817,15 @@
     file.text().then((txt) => {
       const imported = JSON.parse(txt);
       if (!Array.isArray(imported)) throw new Error();
-      save(ensureIds(imported).concat(load())); renderList();
+      save(ensureIds(imported).concat(load())); renderList(); update();
     }).catch(() => { $('error').textContent = 'File della lista non valido.'; });
     ev.target.value = '';
   };
 
   document.querySelectorAll('input, select').forEach((el) => {
-    if (el !== tPreset) el.addEventListener('input', update);
+    if (el !== tPreset && el !== sheetPreset && el.id !== 'fileImport' && el.id !== 'exportScope') {
+      el.addEventListener('input', update);
+    }
   });
   $('storeNote').style.display = persistent ? 'none' : '';
   renderList();
