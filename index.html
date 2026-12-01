@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scatole in cartone – File di taglio per plotter</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <header>
@@ -137,12 +137,12 @@
           <span>Consenti rotazione 90° dei pezzi (deseleziona per bloccare il verso dell'onda)</span>
         </label>
 
-        <p class="hint">Imposta le quantità (<b>pz</b>) nella colonna <b>Scatole salvate</b> a destra per combinare una o più scatole sulla lastra.</p>
+        <p class="hint">Imposta le quantità (<b>pz</b>) nella colonna <b>Catalogo scatole</b> a destra per combinare una o più scatole sulla lastra.</p>
         <div class="actions" style="margin-bottom:8px">
           <button type="button" id="btnAllOne" class="mini">Tutte a 1 pz</button>
           <button type="button" id="btnClearQty" class="mini">Azzera quantità</button>
         </div>
-        <button type="button" id="btnAddCurrentToNest" class="ghost" style="margin:0 0 10px; display:none">＋ Salva scatola corrente e aggiungi 1 pz</button>
+        <button type="button" id="btnAddCurrentToNest" class="ghost" style="margin:0 0 10px; display:none">＋ Aggiungi scatola corrente per il nesting</button>
 
         <div id="nestWarn" class="warn-box" style="display:none"></div>
 
@@ -193,7 +193,8 @@
       <div id="dlArea" class="dl" aria-live="polite"></div>
       <div id="saveRow">
         <button id="btnUpdate" class="ghost" style="display:none"></button>
-        <button id="btnSave" class="ghost">💾 Salva nella lista</button>
+        <button id="btnSaveOnline" class="ghost online-btn" style="display:none">🌐 Pubblica nel catalogo online</button>
+        <button id="btnSave" class="ghost">💾 Salva bozza su questo PC</button>
       </div>
       <p class="error" id="error" role="alert"></p>
     </section>
@@ -210,23 +211,58 @@
       </div>
     </section>
 
-    <section class="panel saved" aria-label="Lista scatole">
-      <h2>Scatole salvate <span id="count"></span></h2>
+    <section class="panel saved" aria-label="Catalogo scatole">
+      <div class="saved-head">
+        <h2>🌐 Catalogo online <span id="countOnline"></span></h2>
+        <button type="button" id="btnRefreshCat" class="mini" title="Ricarica catalogo online">↻</button>
+      </div>
+      <p class="hint" id="catStatus">Caricamento catalogo condiviso…</p>
       <button id="btnNew" class="ghost" style="margin:0 0 10px">＋ Nuova scatola</button>
-      <ul id="list"></ul>
-      <p class="hint" id="empty">Nessuna scatola salvata.</p>
-      <p class="hint" id="storeNote" style="display:none">Qui il browser non permette il salvataggio permanente: la lista resta finché non chiudi la pagina. Usa «Esporta» per conservarla.</p>
-      <div class="actions">
-        <button id="btnExport">Esporta</button>
-        <button onclick="document.getElementById('fileImport').click()">Importa</button>
+
+      <ul id="listOnline"></ul>
+      <p class="hint" id="emptyOnline" style="display:none">Nessuna scatola pubblicata nel catalogo online.</p>
+
+      <!-- Bozze salvate solo sul browser locale -->
+      <div id="localSection" style="display:none">
+        <h2 style="margin-top:14px">💻 Solo su questo PC <span id="countLocal"></span></h2>
+        <button type="button" id="btnMigrateOnline" class="ghost online-btn" style="display:none; margin:0 0 8px; padding:6px; font-size:12px">☁️ Pubblica tutte nel catalogo online</button>
+        <ul id="listLocal"></ul>
+      </div>
+      <p class="hint" id="storeNote" style="display:none">Qui il browser non permette il salvataggio locale permanente.</p>
+
+      <div class="actions" style="margin-top:10px">
+        <button id="btnExport" class="mini">Esporta JSON</button>
+        <button class="mini" onclick="document.getElementById('fileImport').click()">Importa JSON</button>
       </div>
       <input id="fileImport" type="file" accept="application/json,.json" hidden>
+
+      <!-- Area Gestore (proprietario) per pubblicare su GitHub -->
+      <div class="admin-box" id="adminBox">
+        <div id="adminLocked">
+          <button type="button" id="btnShowAdmin" class="mini" style="width:100%">🔒 Gestisci catalogo online (proprietario)</button>
+          <div id="adminForm" style="display:none; margin-top:8px">
+            <p class="hint" style="margin-bottom:6px">Inserisci un token GitHub (<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">crealo qui</a> con permesso <b>Contents: Read and write</b> solo sul repo <code>scatole-plotter</code>). Resta salvato solo nel tuo browser.</p>
+            <input id="ghTokenInput" type="password" placeholder="github_pat_..." autocomplete="off">
+            <div class="actions" style="margin-top:6px">
+              <button type="button" id="btnAdminLogin" class="mini primary">Verifica e attiva</button>
+              <button type="button" id="btnAdminCancel" class="mini">Annulla</button>
+            </div>
+          </div>
+        </div>
+        <div id="adminUnlocked" style="display:none">
+          <div class="dest-row">
+            <span class="ok-badge">🔓 Gestore catalogo attivo</span>
+            <button type="button" id="btnAdminLogout" class="mini">Blocca</button>
+          </div>
+        </div>
+        <p class="hint" id="adminMsg" style="margin:6px 0 0; display:none"></p>
+      </div>
     </section>
   </main>
 
-  <script src="js/geometry.js?v=5"></script>
-  <script src="js/nesting.js?v=5"></script>
-  <script src="js/export.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
+  <script src="js/geometry.js?v=6"></script>
+  <script src="js/nesting.js?v=6"></script>
+  <script src="js/export.js?v=6"></script>
+  <script src="js/app.js?v=6"></script>
 </body>
 </html>

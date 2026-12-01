@@ -70,3 +70,11 @@ button.mini { padding:5px 8px; font-size:12px; }
 .dl a { color:var(--accent); font-weight:600; font-size:14px; }
 .dl p { margin:0; }
 .dl .ok { color:#1e7e34; font-weight:600; }
+.saved-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+.saved-head h2 { margin:0; }
+button.online-btn { border-color:#2b7a4b; color:#1f5f39; font-weight:600; background:#f2faf5; }
+button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
+.admin-box { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+.admin-box input[type=password] { width:100%; padding:7px 8px; font:inherit; font-size:12.5px; border:1px solid var(--line); border-radius:6px; }
+.admin-box a { color:var(--accent); }
+.ok-badge { font-size:12px; font-weight:600; color:#1f5f39; flex:1; }

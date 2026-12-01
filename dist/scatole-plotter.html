@@ -77,6 +77,14 @@ button.mini { padding:5px 8px; font-size:12px; }
 .dl a { color:var(--accent); font-weight:600; font-size:14px; }
 .dl p { margin:0; }
 .dl .ok { color:#1e7e34; font-weight:600; }
+.saved-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+.saved-head h2 { margin:0; }
+button.online-btn { border-color:#2b7a4b; color:#1f5f39; font-weight:600; background:#f2faf5; }
+button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
+.admin-box { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+.admin-box input[type=password] { width:100%; padding:7px 8px; font:inherit; font-size:12.5px; border:1px solid var(--line); border-radius:6px; }
+.admin-box a { color:var(--accent); }
+.ok-badge { font-size:12px; font-weight:600; color:#1f5f39; flex:1; }
 
 </style>
 </head>
@@ -211,12 +219,12 @@ button.mini { padding:5px 8px; font-size:12px; }
           <span>Consenti rotazione 90° dei pezzi (deseleziona per bloccare il verso dell'onda)</span>
         </label>
 
-        <p class="hint">Imposta le quantità (<b>pz</b>) nella colonna <b>Scatole salvate</b> a destra per combinare una o più scatole sulla lastra.</p>
+        <p class="hint">Imposta le quantità (<b>pz</b>) nella colonna <b>Catalogo scatole</b> a destra per combinare una o più scatole sulla lastra.</p>
         <div class="actions" style="margin-bottom:8px">
           <button type="button" id="btnAllOne" class="mini">Tutte a 1 pz</button>
           <button type="button" id="btnClearQty" class="mini">Azzera quantità</button>
         </div>
-        <button type="button" id="btnAddCurrentToNest" class="ghost" style="margin:0 0 10px; display:none">＋ Salva scatola corrente e aggiungi 1 pz</button>
+        <button type="button" id="btnAddCurrentToNest" class="ghost" style="margin:0 0 10px; display:none">＋ Aggiungi scatola corrente per il nesting</button>
 
         <div id="nestWarn" class="warn-box" style="display:none"></div>
 
@@ -267,7 +275,8 @@ button.mini { padding:5px 8px; font-size:12px; }
       <div id="dlArea" class="dl" aria-live="polite"></div>
       <div id="saveRow">
         <button id="btnUpdate" class="ghost" style="display:none"></button>
-        <button id="btnSave" class="ghost">💾 Salva nella lista</button>
+        <button id="btnSaveOnline" class="ghost online-btn" style="display:none">🌐 Pubblica nel catalogo online</button>
+        <button id="btnSave" class="ghost">💾 Salva bozza su questo PC</button>
       </div>
       <p class="error" id="error" role="alert"></p>
     </section>
@@ -284,17 +293,52 @@ button.mini { padding:5px 8px; font-size:12px; }
       </div>
     </section>
 
-    <section class="panel saved" aria-label="Lista scatole">
-      <h2>Scatole salvate <span id="count"></span></h2>
+    <section class="panel saved" aria-label="Catalogo scatole">
+      <div class="saved-head">
+        <h2>🌐 Catalogo online <span id="countOnline"></span></h2>
+        <button type="button" id="btnRefreshCat" class="mini" title="Ricarica catalogo online">↻</button>
+      </div>
+      <p class="hint" id="catStatus">Caricamento catalogo condiviso…</p>
       <button id="btnNew" class="ghost" style="margin:0 0 10px">＋ Nuova scatola</button>
-      <ul id="list"></ul>
-      <p class="hint" id="empty">Nessuna scatola salvata.</p>
-      <p class="hint" id="storeNote" style="display:none">Qui il browser non permette il salvataggio permanente: la lista resta finché non chiudi la pagina. Usa «Esporta» per conservarla.</p>
-      <div class="actions">
-        <button id="btnExport">Esporta</button>
-        <button onclick="document.getElementById('fileImport').click()">Importa</button>
+
+      <ul id="listOnline"></ul>
+      <p class="hint" id="emptyOnline" style="display:none">Nessuna scatola pubblicata nel catalogo online.</p>
+
+      <!-- Bozze salvate solo sul browser locale -->
+      <div id="localSection" style="display:none">
+        <h2 style="margin-top:14px">💻 Solo su questo PC <span id="countLocal"></span></h2>
+        <button type="button" id="btnMigrateOnline" class="ghost online-btn" style="display:none; margin:0 0 8px; padding:6px; font-size:12px">☁️ Pubblica tutte nel catalogo online</button>
+        <ul id="listLocal"></ul>
+      </div>
+      <p class="hint" id="storeNote" style="display:none">Qui il browser non permette il salvataggio locale permanente.</p>
+
+      <div class="actions" style="margin-top:10px">
+        <button id="btnExport" class="mini">Esporta JSON</button>
+        <button class="mini" onclick="document.getElementById('fileImport').click()">Importa JSON</button>
       </div>
       <input id="fileImport" type="file" accept="application/json,.json" hidden>
+
+      <!-- Area Gestore (proprietario) per pubblicare su GitHub -->
+      <div class="admin-box" id="adminBox">
+        <div id="adminLocked">
+          <button type="button" id="btnShowAdmin" class="mini" style="width:100%">🔒 Gestisci catalogo online (proprietario)</button>
+          <div id="adminForm" style="display:none; margin-top:8px">
+            <p class="hint" style="margin-bottom:6px">Inserisci un token GitHub (<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">crealo qui</a> con permesso <b>Contents: Read and write</b> solo sul repo <code>scatole-plotter</code>). Resta salvato solo nel tuo browser.</p>
+            <input id="ghTokenInput" type="password" placeholder="github_pat_..." autocomplete="off">
+            <div class="actions" style="margin-top:6px">
+              <button type="button" id="btnAdminLogin" class="mini primary">Verifica e attiva</button>
+              <button type="button" id="btnAdminCancel" class="mini">Annulla</button>
+            </div>
+          </div>
+        </div>
+        <div id="adminUnlocked" style="display:none">
+          <div class="dest-row">
+            <span class="ok-badge">🔓 Gestore catalogo attivo</span>
+            <button type="button" id="btnAdminLogout" class="mini">Blocca</button>
+          </div>
+        </div>
+        <p class="hint" id="adminMsg" style="margin:6px 0 0; display:none"></p>
+      </div>
     </section>
   </main>
 
@@ -1411,6 +1455,10 @@ button.mini { padding:5px 8px; font-size:12px; }
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  const GH_REPO = 'ottemagit-hub/scatole-plotter';
+  const GH_FILE = 'catalogo.json';
+  const GH_BRANCH = 'main';
+
   const PRESETS = [
     ['1', '1 mm – cartoncino / micro F'], ['1.5', '1,5 mm – onda E'], ['2', '2 mm'],
     ['3', '3 mm – onda B'], ['4', '4 mm – onda C'], ['5', '5 mm'], ['6', '6 mm'],
@@ -1452,7 +1500,11 @@ button.mini { padding:5px 8px; font-size:12px; }
     '0901': 'Falda piana interna: inserisci lunghezza L e larghezza P interne della scatola (il gioco riduce il bordo).',
     '0933': 'Divisori a pettine incrociati: genera tutti i pezzi già pronti da tagliare e incastrare nella scatola.',
   };
-  const STORE = 'scatole-plotter-v1';
+
+  const STORE_LOCAL = 'scatole-plotter-v1';
+  const STORE_CACHE = 'scatole-catalogo-cache-v1';
+  const STORE_QTY = 'scatole-nest-qty-v1';
+  const STORE_TOKEN = 'scatole-gh-token-v1';
 
   const tPreset = $('tPreset');
   PRESETS.forEach(([v, l]) => tPreset.add(new Option(l, v)));
@@ -1462,11 +1514,258 @@ button.mini { padding:5px 8px; font-size:12px; }
   let current = null;
   let currentNest = null;
   let activeSheet = 1;
+  let activeRef = null; // { id, scope: 'online' | 'local' }
 
   const num = (id) => parseFloat($(id).value);
   const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('it-IT');
   const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const ensureIds = (l) => (Array.isArray(l) ? l : []).map((it) => (it.id ? it : { ...it, id: newId() }));
 
+  function toBase64Utf8(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function fromBase64Utf8(b64) {
+    const bin = atob(b64.replace(/\s+/g, ''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  /* --- Storage sicuro (anche in viste protette) --- */
+  let persistent = true;
+  try { localStorage.setItem(STORE_LOCAL + '-test', '1'); localStorage.removeItem(STORE_LOCAL + '-test'); } catch (e) { persistent = false; }
+  const memStore = {};
+  function lsGet(k) {
+    if (persistent) { try { return localStorage.getItem(k); } catch (e) { persistent = false; } }
+    return memStore[k] ?? null;
+  }
+  function lsSet(k, v) {
+    memStore[k] = v;
+    if (persistent) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { persistent = false; } }
+    $('storeNote').style.display = persistent ? 'none' : '';
+  }
+
+  /* --- Stato catalogo online, bozze locali e quantità nesting --- */
+  let onlineItems = [];
+  let catalogSha = null;
+  let syncing = false;
+
+  // Carica eventuale cache locale del catalogo all'avvio immediato
+  try {
+    const cached = JSON.parse(lsGet(STORE_CACHE) || '[]');
+    if (Array.isArray(cached)) onlineItems = ensureIds(cached);
+  } catch (e) {}
+
+  function loadLocal() {
+    try { const v = JSON.parse(lsGet(STORE_LOCAL)); return ensureIds(Array.isArray(v) ? v : []); } catch (e) { return []; }
+  }
+  function saveLocal(l) {
+    lsSet(STORE_LOCAL, JSON.stringify(l));
+  }
+
+  function loadQtyMap() {
+    try { return JSON.parse(lsGet(STORE_QTY)) || {}; } catch (e) { return {}; }
+  }
+  function saveQtyMap(m) {
+    lsSet(STORE_QTY, JSON.stringify(m));
+  }
+  function getQty(it) {
+    const m = loadQtyMap();
+    if (m[it.id] !== undefined) return Math.max(0, Math.floor(m[it.id] || 0));
+    return Math.max(0, Math.floor(it.nestQty || 0));
+  }
+  function setQty(id, qty) {
+    const m = loadQtyMap();
+    m[id] = Math.max(0, Math.min(500, Math.floor(qty || 0)));
+    saveQtyMap(m);
+    renderLists();
+    update();
+  }
+
+  function allItems() {
+    return [
+      ...onlineItems.map((x) => ({ ...x, _scope: 'online' })),
+      ...loadLocal().map((x) => ({ ...x, _scope: 'local' })),
+    ];
+  }
+
+  /* --- Token Gestore e sincronizzazione GitHub --- */
+  let ghToken = lsGet(STORE_TOKEN) || '';
+  const isOwner = () => !!ghToken;
+
+  function setAdminMsg(txt, isErr) {
+    const el = $('adminMsg');
+    if (!txt) { el.style.display = 'none'; el.textContent = ''; return; }
+    el.style.display = '';
+    el.style.color = isErr ? '#c0392b' : '#1f5f39';
+    el.textContent = txt;
+  }
+
+  function renderAdminUI() {
+    const unlocked = isOwner();
+    $('adminLocked').style.display = unlocked ? 'none' : '';
+    $('adminUnlocked').style.display = unlocked ? '' : 'none';
+    $('btnSaveOnline').style.display = unlocked ? '' : 'none';
+    $('btnSave').textContent = unlocked ? '💾 Salva solo su questo PC' : '💾 Salva bozza su questo PC';
+  }
+
+  async function fetchCatalog(manual) {
+    if (manual) $('catStatus').textContent = 'Aggiornamento catalogo online…';
+    const headers = { Accept: 'application/vnd.github+json' };
+    if (ghToken) headers.Authorization = `Bearer ${ghToken}`;
+    try {
+      const r = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${GH_FILE}?ref=${GH_BRANCH}&_=${Date.now()}`, {
+        headers, cache: 'no-store',
+      });
+      if (r.ok) {
+        const data = await r.json();
+        catalogSha = data.sha;
+        const parsed = JSON.parse(fromBase64Utf8(data.content || ''));
+        if (Array.isArray(parsed)) {
+          onlineItems = ensureIds(parsed);
+          lsSet(STORE_CACHE, JSON.stringify(onlineItems));
+          $('catStatus').textContent = onlineItems.length
+            ? `Catalogo condiviso sincronizzato (${onlineItems.length} ${onlineItems.length === 1 ? 'scatola' : 'scatole'}).`
+            : 'Catalogo condiviso attivo (ancora vuoto).';
+          renderLists();
+          update();
+          return;
+        }
+      }
+    } catch (e) {}
+
+    // Fallback: lettura file statico ./catalogo.json (GitHub Pages)
+    try {
+      const r2 = await fetch(`./catalogo.json?_=${Date.now()}`, { cache: 'no-store' });
+      if (r2.ok) {
+        const parsed = await r2.json();
+        if (Array.isArray(parsed)) {
+          onlineItems = ensureIds(parsed);
+          lsSet(STORE_CACHE, JSON.stringify(onlineItems));
+          $('catStatus').textContent = onlineItems.length
+            ? `Catalogo condiviso (${onlineItems.length} ${onlineItems.length === 1 ? 'scatola' : 'scatole'}).`
+            : 'Catalogo condiviso attivo (ancora vuoto).';
+          renderLists();
+          update();
+          return;
+        }
+      }
+    } catch (e) {}
+
+    $('catStatus').textContent = onlineItems.length
+      ? `Catalogo in cache (${onlineItems.length}).`
+      : 'Catalogo online non raggiungibile da questa vista.';
+    renderLists();
+    update();
+  }
+
+  const FIELDS = ['name', 'type', 'L', 'P', 'H', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'cutLayer', 'creaseLayer'];
+  function cleanForCatalog(it) {
+    const out = { id: it.id || newId(), dimMode: it.dimMode || 'inner', innerMeet: it.innerMeet !== undefined ? !!it.innerMeet : true };
+    FIELDS.forEach((f) => { if (it[f] !== undefined) out[f] = it[f]; });
+    return out;
+  }
+
+  async function pushCatalog(nextList, commitMessage) {
+    if (!ghToken || syncing) return false;
+    syncing = true;
+    setAdminMsg('Salvataggio nel catalogo online in corso…', false);
+    const headers = {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${ghToken}`,
+      'Content-Type': 'application/json',
+    };
+    try {
+      // Recupera sempre l'ultimo SHA per evitare conflitti
+      const cur = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${GH_FILE}?ref=${GH_BRANCH}&_=${Date.now()}`, {
+        headers, cache: 'no-store',
+      });
+      if (cur.ok) {
+        const cj = await cur.json();
+        catalogSha = cj.sha;
+      }
+      const cleaned = nextList.map(cleanForCatalog);
+      const body = {
+        message: commitMessage || 'Aggiorna catalogo scatole',
+        content: toBase64Utf8(JSON.stringify(cleaned, null, 2) + '\n'),
+        branch: GH_BRANCH,
+      };
+      if (catalogSha) body.sha = catalogSha;
+      const put = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${GH_FILE}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(body),
+      });
+      if (!put.ok) {
+        const errData = await put.json().catch(() => ({}));
+        throw new Error(errData.message || `Errore GitHub (${put.status})`);
+      }
+      const putData = await put.json();
+      catalogSha = putData.content && putData.content.sha ? putData.content.sha : catalogSha;
+      onlineItems = cleaned;
+      lsSet(STORE_CACHE, JSON.stringify(onlineItems));
+      $('catStatus').textContent = `Catalogo condiviso aggiornato (${onlineItems.length} ${onlineItems.length === 1 ? 'scatola' : 'scatole'}).`;
+      setAdminMsg('✅ Pubblicato online! Visibile subito a tutti gli utenti.', false);
+      syncing = false;
+      renderLists();
+      update();
+      return true;
+    } catch (e) {
+      syncing = false;
+      setAdminMsg('Errore pubblicazione: ' + e.message, true);
+      return false;
+    }
+  }
+
+  $('btnShowAdmin').onclick = () => {
+    const f = $('adminForm');
+    f.style.display = f.style.display === 'none' ? '' : 'none';
+    if (f.style.display !== 'none') $('ghTokenInput').focus();
+  };
+  $('btnAdminCancel').onclick = () => {
+    $('adminForm').style.display = 'none';
+    setAdminMsg('', false);
+  };
+  $('btnAdminLogin').onclick = async () => {
+    const tok = $('ghTokenInput').value.trim();
+    if (!tok) { setAdminMsg('Inserisci il token GitHub.', true); return; }
+    setAdminMsg('Verifica permessi in corso…', false);
+    try {
+      const r = await fetch(`https://api.github.com/repos/${GH_REPO}`, {
+        headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${tok}` },
+      });
+      if (!r.ok) throw new Error('Token non valido o senza accesso al repository.');
+      const repo = await r.json();
+      if (repo.permissions && !repo.permissions.push) {
+        throw new Error('Il token non ha il permesso di scrittura (Contents: Read and write).');
+      }
+      ghToken = tok;
+      lsSet(STORE_TOKEN, tok);
+      $('ghTokenInput').value = '';
+      $('adminForm').style.display = 'none';
+      setAdminMsg('✅ Modalità gestore attiva su questo browser.', false);
+      renderAdminUI();
+      renderLists();
+      fetchCatalog(false);
+    } catch (e) {
+      setAdminMsg(e.message, true);
+    }
+  };
+  $('btnAdminLogout').onclick = () => {
+    ghToken = '';
+    lsSet(STORE_TOKEN, null);
+    if (activeRef && activeRef.scope === 'online') activeRef = null;
+    setAdminMsg('', false);
+    renderAdminUI();
+    renderLists();
+  };
+  $('btnRefreshCat').onclick = () => fetchCatalog(true);
+
+  /* --- Parametri e geometria --- */
   function params() {
     const t = num('t');
     const slotRaw = $('slot').value.trim();
@@ -1622,23 +1921,8 @@ button.mini { padding:5px 8px; font-size:12px; }
     return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm`;
   }
 
-  /* --- Archivio scatole salvate --- */
-  const FIELDS = ['name', 'type', 'L', 'P', 'H', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'cutLayer', 'creaseLayer'];
-  let mem = [];
-  let persistent = true;
-  try { localStorage.setItem(STORE + '-test', '1'); localStorage.removeItem(STORE + '-test'); } catch (e) { persistent = false; }
-  const load = () => {
-    if (persistent) { try { const v = JSON.parse(localStorage.getItem(STORE)); return Array.isArray(v) ? v : []; } catch (e) { persistent = false; } }
-    return mem;
-  };
-  const save = (l) => {
-    mem = l;
-    if (persistent) { try { localStorage.setItem(STORE, JSON.stringify(l)); } catch (e) { persistent = false; } }
-    $('storeNote').style.display = persistent ? 'none' : '';
-  };
-
   function updateNestBadge() {
-    const tot = load().reduce((s, it) => s + Math.max(0, Math.floor(it.nestQty || 0)), 0);
+    const tot = allItems().reduce((s, it) => s + getQty(it), 0);
     $('nestBadge').textContent = tot > 0 ? `${tot} pz` : '';
   }
 
@@ -1720,15 +2004,15 @@ button.mini { padding:5px 8px; font-size:12px; }
       currentNest = null;
       return;
     }
-    const saved = load();
-    $('btnAddCurrentToNest').style.display = saved.length === 0 ? '' : 'none';
+    const items = allItems();
+    $('btnAddCurrentToNest').style.display = items.length === 0 ? '' : 'none';
 
     const selected = [];
     const thicknesses = new Set();
     const buildErrors = [];
 
-    for (const it of saved) {
-      const q = Math.max(0, Math.floor(it.nestQty || 0));
+    for (const it of items) {
+      const q = getQty(it);
       if (!q) continue;
       try {
         const p = itemToParams(it);
@@ -1782,7 +2066,7 @@ button.mini { padding:5px 8px; font-size:12px; }
 
     if (!nSheets) {
       $('info').innerHTML = `<span>Lastra: <b>${fmt(so.sheetW)} × ${fmt(so.sheetH)} mm</b></span>` +
-        `<span>Seleziona almeno <b>1 pz</b> nelle Scatole salvate a destra per calcolare il nesting.</span>`;
+        `<span>Seleziona almeno <b>1 pz</b> nel Catalogo scatole a destra per calcolare il nesting.</span>`;
     } else {
       const waste = Math.max(0, 100 - currentNest.efficiency);
       $('info').innerHTML =
@@ -1811,13 +2095,15 @@ button.mini { padding:5px 8px; font-size:12px; }
     $('btnDxf').textContent = mode === 'nest' ? '⬇ Salva DXF Lastra' : '⬇ Salva DXF';
 
     if (mode === 'nest') {
-      // Se ci sono scatole salvate ma tutte a 0 pz, imposta 1 pz al primo ingresso
-      const items = load();
-      if (items.length && items.every((it) => !(it.nestQty > 0))) {
-        const updated = items.map((it) => ({ ...it, nestQty: 1 }));
-        save(updated);
-        renderList();
+      const items = allItems();
+      if (items.length && items.every((it) => getQty(it) === 0)) {
+        const m = loadQtyMap();
+        items.forEach((it) => { m[it.id] = 1; });
+        saveQtyMap(m);
       }
+      renderLists();
+    } else {
+      renderLists();
     }
     update();
   }
@@ -1858,22 +2144,24 @@ button.mini { padding:5px 8px; font-size:12px; }
     update();
   };
   $('btnAllOne').onclick = () => {
-    save(load().map((it) => ({ ...it, nestQty: Math.max(1, Math.floor(it.nestQty || 0)) || 1 })));
-    // Se erano già >=1 imposta tutte a 1
-    save(load().map((it) => ({ ...it, nestQty: 1 })));
-    renderList(); update();
+    const m = loadQtyMap();
+    allItems().forEach((it) => { m[it.id] = 1; });
+    saveQtyMap(m);
+    renderLists(); update();
   };
   $('btnClearQty').onclick = () => {
-    save(load().map((it) => ({ ...it, nestQty: 0 })));
-    renderList(); update();
+    const m = loadQtyMap();
+    allItems().forEach((it) => { m[it.id] = 0; });
+    saveQtyMap(m);
+    renderLists(); update();
   };
   $('btnAddCurrentToNest').onclick = () => {
     try {
       const p = params();
       Geometry.build(p);
-      const it = { ...snapshotFromForm(p.dimMode), id: newId(), nestQty: 1 };
-      save([it, ...load()]);
-      renderList(); update();
+      const it = { ...snapshotFromForm(p.dimMode), id: newId() };
+      saveLocal([it, ...loadLocal()]);
+      setQty(it.id, 1);
     } catch (e) {
       $('error').textContent = e.message;
     }
@@ -2073,10 +2361,7 @@ button.mini { padding:5px 8px; font-size:12px; }
   });
   tPreset.value = '3';
 
-  /* --- gestione lista salvata --- */
-  let activeId = null;
-  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const ensureIds = (l) => l.map((it) => (it.id ? it : { ...it, id: newId() }));
+  /* --- Render catalogo online + bozze locali --- */
   const snapshotFromForm = (dimMode) => {
     const it = { dimMode, innerMeet: $('innerMeet').checked };
     FIELDS.forEach((f) => { it[f] = $(f).value; });
@@ -2089,157 +2374,232 @@ button.mini { padding:5px 8px; font-size:12px; }
     return `${TYPE_NAMES[it.type] || it.type} ${dims}${grid} – ${it.t} mm${ext}`;
   };
 
-  function setItemQty(id, qty) {
-    const q = Math.max(0, Math.min(500, Math.floor(qty || 0)));
-    save(load().map((x) => (x.id === id ? { ...x, nestQty: q } : x)));
-    renderList();
-    update();
-  }
-
-  function openItem(it) {
+  function openItem(it, scope) {
     FIELDS.forEach((f) => { if (it[f] !== undefined) $(f).value = it[f]; });
     if (it.innerMeet !== undefined) $('innerMeet').checked = !!it.innerMeet;
     document.querySelector(`input[name=dimMode][value=${it.dimMode || 'inner'}]`).checked = true;
-    activeId = it.id;
+    activeRef = { id: it.id, scope };
     $('t').dispatchEvent(new Event('input'));
     if (mode === 'nest') setMode('single');
-    else { update(); renderList(); }
+    else { update(); renderLists(); }
   }
 
-  function renderList() {
-    const items = ensureIds(load());
-    $('empty').style.display = items.length ? 'none' : '';
-    $('count').textContent = items.length ? `(${items.length})` : '';
-    const active = items.find((it) => it.id === activeId);
-    $('btnUpdate').style.display = active ? '' : 'none';
-    if (active) $('btnUpdate').textContent = '✏️ Aggiorna «' + (active.name || 'Senza nome') + '»';
-    $('btnSave').textContent = active ? '💾 Salva come nuova' : '💾 Salva nella lista';
-    $('list').innerHTML = '';
+  function renderBoxCard(it, scope) {
+    const canEdit = scope === 'local' || isOwner();
+    const q = getQty(it);
+    const li = document.createElement('li');
+    const isAct = activeRef && activeRef.id === it.id && activeRef.scope === scope;
+    if (mode === 'single' && isAct) li.className = 'active';
+    else if (mode === 'nest' && q > 0) li.className = 'nested';
 
-    items.forEach((it) => {
-      const q = Math.max(0, Math.floor(it.nestQty || 0));
-      const li = document.createElement('li');
-      if (mode === 'single' && it.id === activeId) li.className = 'active';
-      else if (mode === 'nest' && q > 0) li.className = 'nested';
+    let blankNote = '';
+    try {
+      const b = Geometry.build(itemToParams(it));
+      blankNote = ` · steso ${fmt(b.width)}×${fmt(b.height)}`;
+    } catch (e) {}
 
-      let blankNote = '';
-      try {
-        const b = Geometry.build(itemToParams(it));
-        blankNote = ` · steso ${fmt(b.width)}×${fmt(b.height)}`;
-      } catch (e) {}
+    const editBtns = canEdit
+      ? '<button data-a="dup">Duplica</button><button data-a="del">Elimina</button>'
+      : '';
+    const promoteBtn = scope === 'local' && isOwner()
+      ? '<button data-a="pub" class="online-btn" title="Pubblica nel catalogo online">🌐 Pubblica</button>'
+      : '';
 
-      li.innerHTML =
-        '<b></b><div class="meta"></div>' +
-        '<div class="btns"><button data-a="open">Apri</button><button data-a="pdf">PDF</button><button data-a="dxf">DXF</button><button data-a="dup">Duplica</button><button data-a="del">Elimina</button></div>' +
-        '<div class="qty-row"><span>Lastra:</span>' +
-        '<button type="button" data-q="-1">−</button>' +
-        '<input type="number" min="0" max="500" step="1" aria-label="Quantità nesting">' +
-        '<button type="button" data-q="+1">＋</button><span>pz</span>' +
-        '<button type="button" class="fill-btn" data-q="fill" title="Calcola quanti pezzi di questa scatola entrano in 1 lastra">Max 1 lastra</button></div>';
+    li.innerHTML =
+      '<b></b><div class="meta"></div>' +
+      `<div class="btns"><button data-a="open">Apri</button><button data-a="pdf">PDF</button><button data-a="dxf">DXF</button>${promoteBtn}${editBtns}</div>` +
+      '<div class="qty-row"><span>Lastra:</span>' +
+      '<button type="button" data-q="-1">−</button>' +
+      '<input type="number" min="0" max="500" step="1" aria-label="Quantità nesting">' +
+      '<button type="button" data-q="+1">＋</button><span>pz</span>' +
+      '<button type="button" class="fill-btn" data-q="fill" title="Calcola quanti pezzi di questa scatola entrano in 1 lastra">Max 1 lastra</button></div>';
 
-      li.querySelector('b').textContent = it.name || 'Senza nome';
-      li.querySelector('.meta').textContent = labelOf(it) + blankNote;
+    li.querySelector('b').textContent = it.name || 'Senza nome';
+    li.querySelector('.meta').textContent = labelOf(it) + blankNote;
 
-      const qInput = li.querySelector('input[type=number]');
-      qInput.value = q;
-      qInput.onchange = () => setItemQty(it.id, parseInt(qInput.value, 10));
+    const qInput = li.querySelector('input[type=number]');
+    qInput.value = q;
+    qInput.onchange = () => setQty(it.id, parseInt(qInput.value, 10));
 
-      li.querySelectorAll('button[data-q]').forEach((qb) => {
-        qb.onclick = () => {
-          const act = qb.dataset.q;
-          if (act === '-1') setItemQty(it.id, q - 1);
-          else if (act === '+1') {
-            setItemQty(it.id, q + 1);
-          } else if (act === 'fill') {
-            try {
-              const b = Geometry.build(itemToParams(it));
-              const maxN = Nesting.maxOnOneSheet(b, sheetOpts());
-              if (maxN <= 0) {
-                if (mode !== 'nest') setMode('nest');
-                $('error').textContent = `«${it.name || 'Senza nome'}» (${fmt(b.width)}×${fmt(b.height)} mm) non entra nella lastra impostata.`;
-                return;
-              }
-              save(load().map((x) => ({ ...x, nestQty: x.id === it.id ? maxN : 0 })));
-              renderList();
+    li.querySelectorAll('button[data-q]').forEach((qb) => {
+      qb.onclick = () => {
+        const act = qb.dataset.q;
+        if (act === '-1') setQty(it.id, q - 1);
+        else if (act === '+1') setQty(it.id, q + 1);
+        else if (act === 'fill') {
+          try {
+            const b = Geometry.build(itemToParams(it));
+            const maxN = Nesting.maxOnOneSheet(b, sheetOpts());
+            if (maxN <= 0) {
               if (mode !== 'nest') setMode('nest');
-              else update();
-            } catch (e) {
-              $('error').textContent = e.message;
+              $('error').textContent = `«${it.name || 'Senza nome'}» (${fmt(b.width)}×${fmt(b.height)} mm) non entra nella lastra impostata.`;
+              return;
             }
+            const m = {};
+            allItems().forEach((x) => { m[x.id] = x.id === it.id ? maxN : 0; });
+            saveQtyMap(m);
+            renderLists();
+            if (mode !== 'nest') setMode('nest');
+            else update();
+          } catch (e) {
+            $('error').textContent = e.message;
           }
-        };
-      });
-
-      li.querySelectorAll('.btns button').forEach((b) => {
-        b.onclick = () => {
-          const act = b.dataset.a;
-          if (act === 'open') openItem(it);
-          else if (act === 'pdf') {
-            try {
-              const p = itemToParams(it);
-              const res = { ...Geometry.build(p), params: p };
-              const base = `${(it.name || 'scatola').replace(/[^\w\-]+/g, '_')}_${p.type}_${p.L}x${p.P}x${p.H}_${p.t}mm`;
-              const lbl = $('label').checked ? `${it.name || 'Scatola'} - ${TYPE_NAMES[p.type]} LxPxH ${dimsText(p)} - cartone ${p.t} mm` : null;
-              download(Export.toPDF(res, { margin: 10, label: lbl, title: base }), base + '.pdf', 'application/pdf', 'Documento PDF', '.pdf');
-            } catch (e) { $('error').textContent = e.message; }
-          } else if (act === 'dxf') {
-            try {
-              const p = itemToParams(it);
-              const res = Geometry.build(p);
-              const base = `${(it.name || 'scatola').replace(/[^\w\-]+/g, '_')}_${p.type}_${p.L}x${p.P}x${p.H}_${p.t}mm`;
-              download(Export.toDXF(res, { cutLayer: $('cutLayer').value.trim() || 'TAGLIO', creaseLayer: $('creaseLayer').value.trim() || 'CORDONATURA' }),
-                base + '.dxf', 'application/dxf', 'Disegno CAD DXF', '.dxf');
-            } catch (e) { $('error').textContent = e.message; }
-          } else if (act === 'dup') {
-            const l = ensureIds(load()); const i = l.findIndex((x) => x.id === it.id);
-            l.splice(i + 1, 0, { ...it, id: newId(), name: (it.name || 'Senza nome') + ' (copia)' });
-            save(l); renderList(); update();
-          } else if (act === 'del') {
-            if (it.id === activeId) activeId = null;
-            save(ensureIds(load()).filter((x) => x.id !== it.id)); renderList(); update();
-          }
-        };
-      });
-      $('list').appendChild(li);
+        }
+      };
     });
+
+    li.querySelectorAll('.btns button').forEach((b) => {
+      b.onclick = async () => {
+        const act = b.dataset.a;
+        if (act === 'open') openItem(it, scope);
+        else if (act === 'pdf') {
+          try {
+            const p = itemToParams(it);
+            const res = { ...Geometry.build(p), params: p };
+            const base = `${(it.name || 'scatola').replace(/[^\w\-]+/g, '_')}_${p.type}_${p.L}x${p.P}x${p.H}_${p.t}mm`;
+            const lbl = $('label').checked ? `${it.name || 'Scatola'} - ${TYPE_NAMES[p.type]} LxPxH ${dimsText(p)} - cartone ${p.t} mm` : null;
+            download(Export.toPDF(res, { margin: 10, label: lbl, title: base }), base + '.pdf', 'application/pdf', 'Documento PDF', '.pdf');
+          } catch (e) { $('error').textContent = e.message; }
+        } else if (act === 'dxf') {
+          try {
+            const p = itemToParams(it);
+            const res = Geometry.build(p);
+            const base = `${(it.name || 'scatola').replace(/[^\w\-]+/g, '_')}_${p.type}_${p.L}x${p.P}x${p.H}_${p.t}mm`;
+            download(Export.toDXF(res, { cutLayer: $('cutLayer').value.trim() || 'TAGLIO', creaseLayer: $('creaseLayer').value.trim() || 'CORDONATURA' }),
+              base + '.dxf', 'application/dxf', 'Disegno CAD DXF', '.dxf');
+          } catch (e) { $('error').textContent = e.message; }
+        } else if (act === 'pub' && scope === 'local' && isOwner()) {
+          const ok = await pushCatalog([it, ...onlineItems.filter((x) => x.id !== it.id)], `Pubblica scatola ${it.name || 'Senza nome'}`);
+          if (ok) {
+            saveLocal(loadLocal().filter((x) => x.id !== it.id));
+            renderLists(); update();
+          }
+        } else if (act === 'dup' && canEdit) {
+          const copy = { ...it, id: newId(), name: (it.name || 'Senza nome') + ' (copia)' };
+          if (scope === 'online') {
+            await pushCatalog([...onlineItems, copy], `Duplica scatola ${it.name || 'Senza nome'}`);
+          } else {
+            const l = loadLocal(); const i = l.findIndex((x) => x.id === it.id);
+            l.splice(i + 1, 0, copy); saveLocal(l); renderLists(); update();
+          }
+        } else if (act === 'del' && canEdit) {
+          if (isAct) activeRef = null;
+          if (scope === 'online') {
+            await pushCatalog(onlineItems.filter((x) => x.id !== it.id), `Rimuove scatola ${it.name || 'Senza nome'}`);
+          } else {
+            saveLocal(loadLocal().filter((x) => x.id !== it.id)); renderLists(); update();
+          }
+        }
+      };
+    });
+    return li;
   }
+
+  function renderLists() {
+    const locals = loadLocal();
+    $('countOnline').textContent = onlineItems.length ? `(${onlineItems.length})` : '';
+    $('emptyOnline').style.display = onlineItems.length ? 'none' : '';
+    $('listOnline').innerHTML = '';
+    onlineItems.forEach((it) => $('listOnline').appendChild(renderBoxCard(it, 'online')));
+
+    $('localSection').style.display = locals.length ? '' : 'none';
+    $('countLocal').textContent = locals.length ? `(${locals.length})` : '';
+    $('btnMigrateOnline').style.display = locals.length && isOwner() ? '' : 'none';
+    $('listLocal').innerHTML = '';
+    locals.forEach((it) => $('listLocal').appendChild(renderBoxCard(it, 'local')));
+
+    // Pulsante Aggiorna attivo solo se l'elemento aperto è modificabile (locale oppure online con Gestore attivo)
+    let activeObj = null;
+    if (activeRef) {
+      if (activeRef.scope === 'online' && isOwner()) {
+        activeObj = onlineItems.find((x) => x.id === activeRef.id);
+      } else if (activeRef.scope === 'local') {
+        activeObj = locals.find((x) => x.id === activeRef.id);
+      }
+    }
+    $('btnUpdate').style.display = activeObj ? '' : 'none';
+    if (activeObj) {
+      const where = activeRef.scope === 'online' ? 'nel catalogo online' : 'su questo PC';
+      $('btnUpdate').textContent = `✏️ Aggiorna «${activeObj.name || 'Senza nome'}» (${where})`;
+    }
+  }
+
+  $('btnSaveOnline').onclick = async () => {
+    if (!current || !isOwner()) return;
+    const it = { ...snapshotFromForm(current.params.dimMode), id: newId() };
+    const m = loadQtyMap(); m[it.id] = 1; saveQtyMap(m);
+    const ok = await pushCatalog([it, ...onlineItems], `Aggiunge scatola ${it.name || 'Senza nome'}`);
+    if (ok) { activeRef = { id: it.id, scope: 'online' }; renderLists(); }
+  };
 
   $('btnSave').onclick = () => {
     if (!current) return;
-    const it = { ...snapshotFromForm(current.params.dimMode), id: newId(), nestQty: 1 };
-    save([it, ...load()]); activeId = it.id; renderList(); updateNestBadge();
+    const it = { ...snapshotFromForm(current.params.dimMode), id: newId() };
+    const m = loadQtyMap(); m[it.id] = 1; saveQtyMap(m);
+    saveLocal([it, ...loadLocal()]);
+    activeRef = { id: it.id, scope: 'local' };
+    renderLists(); updateNestBadge();
   };
-  $('btnUpdate').onclick = () => {
-    if (!current || !activeId) return;
-    save(load().map((x) => (x.id === activeId ? { ...snapshotFromForm(current.params.dimMode), id: activeId, nestQty: x.nestQty ?? 1 } : x)));
-    renderList(); update();
+
+  $('btnUpdate').onclick = async () => {
+    if (!current || !activeRef) return;
+    if (activeRef.scope === 'online' && isOwner()) {
+      const next = onlineItems.map((x) => (x.id === activeRef.id ? { ...snapshotFromForm(current.params.dimMode), id: activeRef.id } : x));
+      await pushCatalog(next, `Aggiorna scatola ${$('name').value || 'Senza nome'}`);
+    } else if (activeRef.scope === 'local') {
+      saveLocal(loadLocal().map((x) => (x.id === activeRef.id ? { ...snapshotFromForm(current.params.dimMode), id: activeRef.id } : x)));
+      renderLists(); update();
+    }
   };
-  $('btnNew').onclick = () => { activeId = null; $('name').value = ''; $('name').focus(); if (mode === 'nest') setMode('single'); renderList(); };
+
+  $('btnMigrateOnline').onclick = async () => {
+    if (!isOwner()) return;
+    const locals = loadLocal();
+    if (!locals.length) return;
+    const existingIds = new Set(onlineItems.map((x) => x.id));
+    const merged = [...locals.filter((x) => !existingIds.has(x.id)), ...onlineItems];
+    const ok = await pushCatalog(merged, `Pubblica ${locals.length} scatole locali nel catalogo online`);
+    if (ok) { saveLocal([]); renderLists(); update(); }
+  };
+
+  $('btnNew').onclick = () => { activeRef = null; $('name').value = ''; $('name').focus(); if (mode === 'nest') setMode('single'); renderLists(); };
 
   $('btnExport').onclick = () => {
-    const l = load();
-    if (!l.length) return;
-    download(JSON.stringify(l, null, 2), 'scatole_salvate.json', 'application/json', 'Archivio JSON', '.json');
+    const all = [...onlineItems, ...loadLocal()].map(cleanForCatalog);
+    if (!all.length) return;
+    download(JSON.stringify(all, null, 2), 'scatole_salvate.json', 'application/json', 'Archivio JSON', '.json');
   };
-  $('fileImport').onchange = (ev) => {
+  $('fileImport').onchange = async (ev) => {
     const file = ev.target.files[0];
     if (!file) return;
-    file.text().then((txt) => {
+    try {
+      const txt = await file.text();
       const imported = JSON.parse(txt);
       if (!Array.isArray(imported)) throw new Error();
-      save(ensureIds(imported).concat(load())); renderList(); update();
-    }).catch(() => { $('error').textContent = 'File della lista non valido.'; });
+      const items = ensureIds(imported);
+      if (isOwner()) {
+        await pushCatalog([...items, ...onlineItems], `Importa ${items.length} scatole nel catalogo`);
+      } else {
+        saveLocal([...items, ...loadLocal()]);
+        renderLists(); update();
+      }
+    } catch (e) {
+      $('error').textContent = 'File della lista non valido.';
+    }
     ev.target.value = '';
   };
 
   document.querySelectorAll('input, select').forEach((el) => {
-    if (el !== tPreset && el !== sheetPreset && el.id !== 'fileImport' && el.id !== 'exportScope') {
+    if (el !== tPreset && el !== sheetPreset && el.id !== 'fileImport' && el.id !== 'exportScope' && el.id !== 'ghTokenInput') {
       el.addEventListener('input', update);
     }
   });
+
   $('storeNote').style.display = persistent ? 'none' : '';
-  renderList();
+  renderAdminUI();
+  renderLists();
   update();
+  fetchCatalog(false);
 })();
 
 </script>
