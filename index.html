@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scatole in cartone – File di taglio per plotter</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <header>
@@ -118,9 +118,22 @@
         <label class="chk"><input id="label" type="checkbox"> Scrivi didascalia nel PDF (fuori dal fustellato)</label>
       </details>
 
+      <div class="dest-box" id="destBox">
+        <div class="dest-row">
+          <span id="dirStatus" class="dest-label">📁 Nessuna cartella fissa</span>
+          <button type="button" id="btnPickDir" class="mini">Scegli cartella…</button>
+          <button type="button" id="btnClearDir" class="mini" style="display:none" title="Rimuovi cartella fissa">✕</button>
+        </div>
+        <label class="chk" id="askWhereWrap" style="font-size:12px; margin-top:6px">
+          <input id="askWhere" type="checkbox" checked>
+          <span>Chiedi sempre dove salvare («Salva con nome»)</span>
+        </label>
+        <p class="hint" id="fsHint" style="display:none; margin:4px 0 0"></p>
+      </div>
+
       <div class="actions">
-        <button id="btnPdf" class="primary">⬇ Scarica PDF</button>
-        <button id="btnDxf">⬇ Scarica DXF</button>
+        <button id="btnPdf" class="primary">⬇ Salva PDF</button>
+        <button id="btnDxf">⬇ Salva DXF</button>
       </div>
       <div id="dlArea" class="dl" aria-live="polite"></div>
       <button id="btnUpdate" class="ghost" style="display:none"></button>
@@ -152,8 +165,8 @@
     </section>
   </main>
 
-  <script src="js/geometry.js?v=3"></script>
-  <script src="js/export.js?v=3"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="js/geometry.js?v=4"></script>
+  <script src="js/export.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>

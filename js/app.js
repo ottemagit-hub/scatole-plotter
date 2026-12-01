@@ -209,8 +209,91 @@
     return `${n}_${p.type}_${dims}_${p.t}mm`;
   }
 
+  /* --- Scelta cartella di salvataggio (File System Access API + fallback) --- */
+  const canSavePicker = typeof window.showSaveFilePicker === 'function';
+  const canDirPicker = typeof window.showDirectoryPicker === 'function';
+  let targetDir = null;
+
+  const FS_DB = 'scatole-plotter-fs';
+  function idbOp(mode, fn) {
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(FS_DB, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('kv');
+        req.onerror = () => resolve(null);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction('kv', mode);
+          const st = tx.objectStore('kv');
+          fn(st, resolve);
+        };
+      } catch (e) { resolve(null); }
+    });
+  }
+  const saveDirHandle = (h) => idbOp('readwrite', (st, res) => {
+    const r = h ? st.put(h, 'outDir') : st.delete('outDir');
+    r.onsuccess = () => res(true); r.onerror = () => res(false);
+  });
+  const loadDirHandle = () => idbOp('readonly', (st, res) => {
+    const r = st.get('outDir');
+    r.onsuccess = () => res(r.result || null); r.onerror = () => res(null);
+  });
+
+  function renderDirUI() {
+    if (!canSavePicker && !canDirPicker) {
+      $('btnPickDir').style.display = 'none';
+      $('askWhereWrap').style.display = 'none';
+      $('dirStatus').textContent = '📁 Cartella gestita dal browser';
+      $('fsHint').style.display = '';
+      $('fsHint').textContent = 'Usa Chrome o Edge per scegliere la cartella direttamente dall\'app, oppure attiva «Chiedi sempre dove salvare i file» nelle impostazioni del browser.';
+      return;
+    }
+    $('btnPickDir').style.display = canDirPicker ? '' : 'none';
+    if (targetDir) {
+      $('dirStatus').textContent = '📁 Cartella: «' + targetDir.name + '»';
+      $('dirStatus').title = targetDir.name;
+      $('btnClearDir').style.display = '';
+      $('askWhereWrap').style.display = 'none';
+    } else {
+      $('dirStatus').textContent = '📁 Nessuna cartella fissa';
+      $('dirStatus').title = '';
+      $('btnClearDir').style.display = 'none';
+      $('askWhereWrap').style.display = canSavePicker ? '' : 'none';
+    }
+  }
+
+  $('btnPickDir').onclick = async () => {
+    if (!canDirPicker) return;
+    try {
+      targetDir = await window.showDirectoryPicker({ mode: 'readwrite' });
+      await saveDirHandle(targetDir);
+      renderDirUI();
+    } catch (e) {
+      if (e && e.name !== 'AbortError') {
+        $('fsHint').style.display = '';
+        $('fsHint').textContent = 'In questa vista protetta la scelta cartella è bloccata: apri il sito web o dist/scatole-plotter.html.';
+      }
+    }
+  };
+  $('btnClearDir').onclick = async () => {
+    targetDir = null;
+    await saveDirHandle(null);
+    renderDirUI();
+  };
+  loadDirHandle().then((h) => { if (h) { targetDir = h; renderDirUI(); } });
+  renderDirUI();
+
   const blobUrls = [];
-  function download(bytes, name, mime) {
+  function showSavedNotice(msg) {
+    const area = $('dlArea');
+    area.innerHTML = '';
+    const p = document.createElement('p');
+    p.className = 'ok';
+    p.textContent = msg;
+    area.appendChild(p);
+  }
+
+  function fallbackDownload(bytes, name, mime) {
     const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
     blobUrls.push(url);
     const a = document.createElement('a');
@@ -225,9 +308,47 @@
     link.textContent = '⬇ ' + name;
     p.appendChild(link);
     const note = document.createElement('span');
-    note.textContent = ' – se non parte il download, fai clic destro sul link → «Salva link con nome», oppure apri l\'app come file dal repository (dist/scatole-plotter.html).';
+    note.textContent = ' – puoi anche fare clic destro sul link → «Salva link con nome…» per scegliere la cartella.';
     p.appendChild(note);
     area.appendChild(p);
+  }
+
+  async function download(bytes, name, mime, extDesc, ext) {
+    // 1) Se l'utente ha impostato una cartella fissa (es. cartella plotter Elitron)
+    if (targetDir) {
+      try {
+        let perm = await targetDir.queryPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') perm = await targetDir.requestPermission({ mode: 'readwrite' });
+        if (perm === 'granted') {
+          const fh = await targetDir.getFileHandle(name, { create: true });
+          const w = await fh.createWritable();
+          await w.write(bytes);
+          await w.close();
+          showSavedNotice(`✅ Salvato nella cartella «${targetDir.name}»: ${name}`);
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    // 2) Finestra nativa «Salva con nome…» per scegliere qualsiasi cartella
+    if (canSavePicker && $('askWhere').checked) {
+      try {
+        const fh = await window.showSaveFilePicker({
+          suggestedName: name,
+          types: ext ? [{ description: extDesc || name, accept: { [mime]: [ext] } }] : undefined,
+        });
+        const w = await fh.createWritable();
+        await w.write(bytes);
+        await w.close();
+        showSavedNotice(`✅ Salvato: ${fh.name}`);
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    // 3) Fallback download classico del browser
+    fallbackDownload(bytes, name, mime);
   }
 
   $('btnPdf').onclick = () => {
@@ -235,12 +356,12 @@
     const p = current.params;
     const label = $('label').checked
       ? `${$('name').value || 'Scatola'} - ${TYPE_NAMES[p.type]} LxPxH ${dimsText(p)} - cartone ${p.t} mm` : null;
-    download(Export.toPDF(current, { margin: 10, label, title: fileBase() }), fileBase() + '.pdf', 'application/pdf');
+    download(Export.toPDF(current, { margin: 10, label, title: fileBase() }), fileBase() + '.pdf', 'application/pdf', 'Documento PDF', '.pdf');
   };
   $('btnDxf').onclick = () => {
     if (!current) return;
     download(Export.toDXF(current, { cutLayer: $('cutLayer').value.trim() || 'TAGLIO', creaseLayer: $('creaseLayer').value.trim() || 'CORDONATURA' }),
-      fileBase() + '.dxf', 'application/dxf');
+      fileBase() + '.dxf', 'application/dxf', 'Disegno CAD DXF', '.dxf');
   };
 
   /* --- preset spessore --- */
@@ -338,7 +459,7 @@
   $('btnExport').onclick = () => {
     const l = load();
     if (!l.length) return;
-    download(JSON.stringify(l, null, 2), 'scatole_salvate.json', 'application/json');
+    download(JSON.stringify(l, null, 2), 'scatole_salvate.json', 'application/json', 'Archivio JSON', '.json');
   };
   $('fileImport').onchange = (ev) => {
     const file = ev.target.files[0];
