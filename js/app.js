@@ -25,10 +25,10 @@
     '0933': 'FEFCO 0933 (alveare)',
   };
   const HINTS = {
-    '0201': 'Americana standard: le alette esterne sui lati L si incontrano a metà del lato P (altezza aletta = P/2).',
+    '0201': 'Alette sui lati L = P/2; con la spunta sopra attiva anche le alette sui lati P arrivano a metà di L (L/2).',
     '0202': 'Le alette esterne sui lati L si sovrappongono al centro (regola «Sovrapposizione» nei parametri avanzati).',
     '0203': 'Alette sui lati lunghi L a tutta larghezza P (sovrapposte), alette sui lati corti P a metà.',
-    '0204': 'Sia le alette esterne sia quelle interne arrivano a incontrarsi al centro senza fessure.',
+    '0204': 'Sia le alette esterne (P/2) sia quelle interne (L/2) arrivano a incontrarsi al centro senza fessure.',
     hsc: 'Mezza scatola americana: alette solo sopra, il fondo resta aperto.',
     '0211': 'Astuccio incollato sul fianco con coperchio e fondo a linguetta infilabile e invito per il pollice.',
     '0215': 'Astuccio con coperchio a linguetta sopra e fondo a coda di rondine (1-2-3 senza colla sul fondo).',
@@ -63,6 +63,7 @@
       glue: num('glue'), slot: slotRaw === '' ? 2 * t : parseFloat(slotRaw),
       tab: num('tab'), clearance: num('clearance'), lidHeight: num('lidHeight'),
       overlap: num('overlap'), cellsL: Math.round(num('cellsL')), cellsP: Math.round(num('cellsP')),
+      innerMeet: $('innerMeet').checked,
     };
   }
 
@@ -101,6 +102,10 @@
       if (result.meta.flapL >= fsIn * 1.1 && a > fsIn * 4.5) {
         out += `<text x="${padL + G + a / 2}" y="${padT + T - result.meta.flapL / 2 + fsIn * 0.35}">aletta ${fmt(result.meta.flapL)} mm</text>`;
       }
+      if (result.meta.flapP >= fsIn * 1.1 && b > fsIn * 2.4) {
+        const lblP = b > fsIn * 5 ? `aletta ${fmt(result.meta.flapP)} mm` : `${fmt(result.meta.flapP)}`;
+        out += `<text x="${padL + G + a + b / 2}" y="${padT + T + t / 2 - result.meta.flapP / 2 + fsIn * 0.35}">${lblP}</text>`;
+      }
       out += `</g>`;
     }
     out += `</g>`;
@@ -132,13 +137,15 @@
     const err = validate(p);
     $('error').textContent = err;
 
+    const canInnerMeet = p.type === '0201' || p.type === 'hsc';
     const hasGlue = ['0201', '0202', '0203', '0204', 'hsc', 'sleeve', '0211', '0215', '0711'].includes(p.type);
     const hasSlot = ['0201', '0202', '0203', '0204', 'hsc', '0211', '0215', '0711'].includes(p.type);
     const hasLidH = ['lid', 'hinge', '0211', '0215'].includes(p.type);
     const hasClear = ['lid', '0901', '0933'].includes(p.type);
     const hasTab = ['tray', 'lid', 'hinge'].includes(p.type);
-    const preferLgeP = ['0201', '0202', '0203', 'hsc', '0211', '0215', '0711'].includes(p.type);
+    const preferLgeP = ['0202', '0203', '0211', '0215', '0711'].includes(p.type) || (canInnerMeet && !p.innerMeet);
 
+    $('innerMeetWrap').style.display = canInnerMeet ? '' : 'none';
     $('wrapH').style.visibility = p.type === '0901' ? 'hidden' : 'visible';
     $('dimModeRow').style.display = p.type === '0901' || p.type === '0933' ? 'none' : '';
     $('gridOpts').style.display = p.type === '0933' ? '' : 'none';
@@ -170,7 +177,7 @@
       const area = (current.width * current.height) / 1e6;
       let extra = `<span>Interno (L×P×H): <b>${fmt(current.inner.L)}×${fmt(current.inner.P)}×${fmt(current.inner.H)} mm</b></span>`;
       if (current.meta && current.meta.flapL > 0) {
-        extra += `<span>Altezza alette (su L): <b>${fmt(current.meta.flapL)} mm</b></span>`;
+        extra += `<span>Aletta su L: <b>${fmt(current.meta.flapL)} mm</b> · su P: <b>${fmt(current.meta.flapP)} mm</b></span>`;
       }
       if (p.type === '0901') {
         extra = `<span>Falda tagliata: <b>${fmt(current.width)}×${fmt(current.height)} mm</b></span>`;
@@ -263,7 +270,7 @@
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const ensureIds = (l) => l.map((it) => (it.id ? it : { ...it, id: newId() }));
   const snapshot = () => {
-    const it = { dimMode: current.params.dimMode };
+    const it = { dimMode: current.params.dimMode, innerMeet: $('innerMeet').checked };
     FIELDS.forEach((f) => { it[f] = $(f).value; });
     return it;
   };
@@ -276,6 +283,7 @@
 
   function openItem(it) {
     FIELDS.forEach((f) => { if (it[f] !== undefined) $(f).value = it[f]; });
+    if (it.innerMeet !== undefined) $('innerMeet').checked = !!it.innerMeet;
     document.querySelector(`input[name=dimMode][value=${it.dimMode || 'inner'}]`).checked = true;
     activeId = it.id;
     $('t').dispatchEvent(new Event('input'));

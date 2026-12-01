@@ -72,19 +72,19 @@
     const bottoms = variant === 'sleeve' ? 0 : variant === 'hsc' ? 1 : 2;
     const Hb = H + bottoms * t;               // altezza corpo sui pannelli esterni L
 
-    // Alette sui pannelli L (piegano lungo P) e sui pannelli P (piegano lungo L: non devono mai superare L/2)
+    // Alette sui pannelli L (piegano lungo P) e sui pannelli P (piegano lungo L)
     const halfP = r2(P / 2);
-    const halfInner = r2(Math.min(P / 2, L / 2));
+    const halfL = r2(L / 2);
+    const halfInner = opt.innerMeet ? halfL : r2(Math.min(P / 2, L / 2));
     const fullP = P;
     const pso = r2(Math.min(fullP, (P + Math.min(opt.overlap, P)) / 2));
-    const halfL = r2(L / 2);
     const k = Math.min(8, G / 2);             // smusso aletta incollaggio
 
     // Altezze alette misurate dalla rispettiva cordonatura per pannello [L, P, L, P]
     const fl = {
       '0201': { top: [halfP, halfInner, halfP, halfInner], bot: [halfP, halfInner, halfP, halfInner] },
-      '0202': { top: [pso, halfInner, pso, halfInner], bot: [pso, halfInner, pso, halfInner] },
-      '0203': { top: [fullP, halfInner, fullP, halfInner], bot: [fullP, halfInner, fullP, halfInner] },
+      '0202': { top: [pso, r2(Math.min(P / 2, L / 2)), pso, r2(Math.min(P / 2, L / 2))], bot: [pso, r2(Math.min(P / 2, L / 2)), pso, r2(Math.min(P / 2, L / 2))] },
+      '0203': { top: [fullP, r2(Math.min(P / 2, L / 2)), fullP, r2(Math.min(P / 2, L / 2))], bot: [fullP, r2(Math.min(P / 2, L / 2)), fullP, r2(Math.min(P / 2, L / 2))] },
       '0204': { top: [halfP, halfL, halfP, halfL], bot: [halfP, halfL, halfP, halfL] },
       'hsc': { top: [halfP, halfInner, halfP, halfInner], bot: [0, 0, 0, 0] },
       'sleeve': { top: [0, 0, 0, 0], bot: [0, 0, 0, 0] },
@@ -579,7 +579,8 @@
   function summaryMeta(type, inner, t, opt) {
     if (['0201', '0202', '0203', '0204', 'hsc'].includes(type)) {
       const halfP = r2(P_half(type, inner, opt));
-      const halfIn = type === '0204' ? r2(inner.L / 2) : r2(Math.min(inner.P / 2, inner.L / 2));
+      const useFullInner = type === '0204' || ((type === '0201' || type === 'hsc') && opt.innerMeet);
+      const halfIn = useFullInner ? r2(inner.L / 2) : r2(Math.min(inner.P / 2, inner.L / 2));
       return { flapL: halfP, flapP: halfIn, bodyH: r2(inner.H + (type === 'hsc' ? t : 2 * t)) };
     }
     return null;
@@ -597,6 +598,7 @@
       glue: params.glue, slot: params.slot, tab: params.tab,
       clearance: params.clearance, lidHeight: params.lidHeight,
       overlap: params.overlap ?? 30, cellsL: params.cellsL ?? 3, cellsP: params.cellsP ?? 2,
+      innerMeet: !!params.innerMeet,
     };
     const type = params.type;
     let inner = { L: params.L, P: params.P, H: params.H };

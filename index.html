@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scatole in cartone – File di taglio per plotter</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <header>
@@ -21,10 +21,10 @@
       <label>Tipo (catalogo FEFCO)
         <select id="type">
           <optgroup label="Serie 02 – Americane e astucci a fessura">
-            <option value="0201">FEFCO 0201 – Americana standard (alette a metà)</option>
+            <option value="0201">FEFCO 0201 – Americana standard</option>
+            <option value="0204">FEFCO 0204 – Americana tutte le alette a metà (L/2 e P/2)</option>
             <option value="0202">FEFCO 0202 – Americana alette parz. sovrapposte</option>
             <option value="0203">FEFCO 0203 – Americana alette sovrapposte (FOL)</option>
-            <option value="0204">FEFCO 0204 – Americana tutte le alette al centro</option>
             <option value="hsc">FEFCO 0200 – Americana aperta (alette solo sopra)</option>
             <option value="0211">FEFCO 0211 – Astuccio chiusura a incastro sopra/sotto</option>
             <option value="0215">FEFCO 0215 – Astuccio incastro + fondo coda di rondine</option>
@@ -47,6 +47,11 @@
             <option value="0933">FEFCO 0933 – Alveare / divisori a incastro</option>
           </optgroup>
         </select>
+      </label>
+
+      <label id="innerMeetWrap" class="chk" style="margin:0 0 10px; font-size:12.5px">
+        <input id="innerMeet" type="checkbox" checked>
+        <span>Porta a metà anche le alette interne sui lati P (<b>L/2</b> – togli la spunta per 4 alette uguali <b>P/2</b>)</span>
       </label>
 
       <div class="seg" id="dimModeRow" role="group" aria-label="Riferimento misure">
@@ -147,8 +152,8 @@
     </section>
   </main>
 
-  <script src="js/geometry.js"></script>
-  <script src="js/export.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/geometry.js?v=3"></script>
+  <script src="js/export.js?v=3"></script>
+  <script src="js/app.js?v=3"></script>
 </body>
 </html>

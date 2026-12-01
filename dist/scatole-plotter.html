@@ -76,10 +76,10 @@ li.active { border-color:var(--accent); background:#fbf3e8; }
       <label>Tipo (catalogo FEFCO)
         <select id="type">
           <optgroup label="Serie 02 – Americane e astucci a fessura">
-            <option value="0201">FEFCO 0201 – Americana standard (alette a metà)</option>
+            <option value="0201">FEFCO 0201 – Americana standard</option>
+            <option value="0204">FEFCO 0204 – Americana tutte le alette a metà (L/2 e P/2)</option>
             <option value="0202">FEFCO 0202 – Americana alette parz. sovrapposte</option>
             <option value="0203">FEFCO 0203 – Americana alette sovrapposte (FOL)</option>
-            <option value="0204">FEFCO 0204 – Americana tutte le alette al centro</option>
             <option value="hsc">FEFCO 0200 – Americana aperta (alette solo sopra)</option>
             <option value="0211">FEFCO 0211 – Astuccio chiusura a incastro sopra/sotto</option>
             <option value="0215">FEFCO 0215 – Astuccio incastro + fondo coda di rondine</option>
@@ -102,6 +102,11 @@ li.active { border-color:var(--accent); background:#fbf3e8; }
             <option value="0933">FEFCO 0933 – Alveare / divisori a incastro</option>
           </optgroup>
         </select>
+      </label>
+
+      <label id="innerMeetWrap" class="chk" style="margin:0 0 10px; font-size:12.5px">
+        <input id="innerMeet" type="checkbox" checked>
+        <span>Porta a metà anche le alette interne sui lati P (<b>L/2</b> – togli la spunta per 4 alette uguali <b>P/2</b>)</span>
       </label>
 
       <div class="seg" id="dimModeRow" role="group" aria-label="Riferimento misure">
@@ -277,19 +282,19 @@ li.active { border-color:var(--accent); background:#fbf3e8; }
     const bottoms = variant === 'sleeve' ? 0 : variant === 'hsc' ? 1 : 2;
     const Hb = H + bottoms * t;               // altezza corpo sui pannelli esterni L
 
-    // Alette sui pannelli L (piegano lungo P) e sui pannelli P (piegano lungo L: non devono mai superare L/2)
+    // Alette sui pannelli L (piegano lungo P) e sui pannelli P (piegano lungo L)
     const halfP = r2(P / 2);
-    const halfInner = r2(Math.min(P / 2, L / 2));
+    const halfL = r2(L / 2);
+    const halfInner = opt.innerMeet ? halfL : r2(Math.min(P / 2, L / 2));
     const fullP = P;
     const pso = r2(Math.min(fullP, (P + Math.min(opt.overlap, P)) / 2));
-    const halfL = r2(L / 2);
     const k = Math.min(8, G / 2);             // smusso aletta incollaggio
 
     // Altezze alette misurate dalla rispettiva cordonatura per pannello [L, P, L, P]
     const fl = {
       '0201': { top: [halfP, halfInner, halfP, halfInner], bot: [halfP, halfInner, halfP, halfInner] },
-      '0202': { top: [pso, halfInner, pso, halfInner], bot: [pso, halfInner, pso, halfInner] },
-      '0203': { top: [fullP, halfInner, fullP, halfInner], bot: [fullP, halfInner, fullP, halfInner] },
+      '0202': { top: [pso, r2(Math.min(P / 2, L / 2)), pso, r2(Math.min(P / 2, L / 2))], bot: [pso, r2(Math.min(P / 2, L / 2)), pso, r2(Math.min(P / 2, L / 2))] },
+      '0203': { top: [fullP, r2(Math.min(P / 2, L / 2)), fullP, r2(Math.min(P / 2, L / 2))], bot: [fullP, r2(Math.min(P / 2, L / 2)), fullP, r2(Math.min(P / 2, L / 2))] },
       '0204': { top: [halfP, halfL, halfP, halfL], bot: [halfP, halfL, halfP, halfL] },
       'hsc': { top: [halfP, halfInner, halfP, halfInner], bot: [0, 0, 0, 0] },
       'sleeve': { top: [0, 0, 0, 0], bot: [0, 0, 0, 0] },
@@ -784,7 +789,8 @@ li.active { border-color:var(--accent); background:#fbf3e8; }
   function summaryMeta(type, inner, t, opt) {
     if (['0201', '0202', '0203', '0204', 'hsc'].includes(type)) {
       const halfP = r2(P_half(type, inner, opt));
-      const halfIn = type === '0204' ? r2(inner.L / 2) : r2(Math.min(inner.P / 2, inner.L / 2));
+      const useFullInner = type === '0204' || ((type === '0201' || type === 'hsc') && opt.innerMeet);
+      const halfIn = useFullInner ? r2(inner.L / 2) : r2(Math.min(inner.P / 2, inner.L / 2));
       return { flapL: halfP, flapP: halfIn, bodyH: r2(inner.H + (type === 'hsc' ? t : 2 * t)) };
     }
     return null;
@@ -802,6 +808,7 @@ li.active { border-color:var(--accent); background:#fbf3e8; }
       glue: params.glue, slot: params.slot, tab: params.tab,
       clearance: params.clearance, lidHeight: params.lidHeight,
       overlap: params.overlap ?? 30, cellsL: params.cellsL ?? 3, cellsP: params.cellsP ?? 2,
+      innerMeet: !!params.innerMeet,
     };
     const type = params.type;
     let inner = { L: params.L, P: params.P, H: params.H };
@@ -967,10 +974,10 @@ li.active { border-color:var(--accent); background:#fbf3e8; }
     '0933': 'FEFCO 0933 (alveare)',
   };
   const HINTS = {
-    '0201': 'Americana standard: le alette esterne sui lati L si incontrano a metà del lato P (altezza aletta = P/2).',
+    '0201': 'Alette sui lati L = P/2; con la spunta sopra attiva anche le alette sui lati P arrivano a metà di L (L/2).',
     '0202': 'Le alette esterne sui lati L si sovrappongono al centro (regola «Sovrapposizione» nei parametri avanzati).',
     '0203': 'Alette sui lati lunghi L a tutta larghezza P (sovrapposte), alette sui lati corti P a metà.',
-    '0204': 'Sia le alette esterne sia quelle interne arrivano a incontrarsi al centro senza fessure.',
+    '0204': 'Sia le alette esterne (P/2) sia quelle interne (L/2) arrivano a incontrarsi al centro senza fessure.',
     hsc: 'Mezza scatola americana: alette solo sopra, il fondo resta aperto.',
     '0211': 'Astuccio incollato sul fianco con coperchio e fondo a linguetta infilabile e invito per il pollice.',
     '0215': 'Astuccio con coperchio a linguetta sopra e fondo a coda di rondine (1-2-3 senza colla sul fondo).',
@@ -1005,6 +1012,7 @@ li.active { border-color:var(--accent); background:#fbf3e8; }
       glue: num('glue'), slot: slotRaw === '' ? 2 * t : parseFloat(slotRaw),
       tab: num('tab'), clearance: num('clearance'), lidHeight: num('lidHeight'),
       overlap: num('overlap'), cellsL: Math.round(num('cellsL')), cellsP: Math.round(num('cellsP')),
+      innerMeet: $('innerMeet').checked,
     };
   }
 
@@ -1043,6 +1051,10 @@ li.active { border-color:var(--accent); background:#fbf3e8; }
       if (result.meta.flapL >= fsIn * 1.1 && a > fsIn * 4.5) {
         out += `<text x="${padL + G + a / 2}" y="${padT + T - result.meta.flapL / 2 + fsIn * 0.35}">aletta ${fmt(result.meta.flapL)} mm</text>`;
       }
+      if (result.meta.flapP >= fsIn * 1.1 && b > fsIn * 2.4) {
+        const lblP = b > fsIn * 5 ? `aletta ${fmt(result.meta.flapP)} mm` : `${fmt(result.meta.flapP)}`;
+        out += `<text x="${padL + G + a + b / 2}" y="${padT + T + t / 2 - result.meta.flapP / 2 + fsIn * 0.35}">${lblP}</text>`;
+      }
       out += `</g>`;
     }
     out += `</g>`;
@@ -1074,13 +1086,15 @@ li.active { border-color:var(--accent); background:#fbf3e8; }
     const err = validate(p);
     $('error').textContent = err;
 
+    const canInnerMeet = p.type === '0201' || p.type === 'hsc';
     const hasGlue = ['0201', '0202', '0203', '0204', 'hsc', 'sleeve', '0211', '0215', '0711'].includes(p.type);
     const hasSlot = ['0201', '0202', '0203', '0204', 'hsc', '0211', '0215', '0711'].includes(p.type);
     const hasLidH = ['lid', 'hinge', '0211', '0215'].includes(p.type);
     const hasClear = ['lid', '0901', '0933'].includes(p.type);
     const hasTab = ['tray', 'lid', 'hinge'].includes(p.type);
-    const preferLgeP = ['0201', '0202', '0203', 'hsc', '0211', '0215', '0711'].includes(p.type);
+    const preferLgeP = ['0202', '0203', '0211', '0215', '0711'].includes(p.type) || (canInnerMeet && !p.innerMeet);
 
+    $('innerMeetWrap').style.display = canInnerMeet ? '' : 'none';
     $('wrapH').style.visibility = p.type === '0901' ? 'hidden' : 'visible';
     $('dimModeRow').style.display = p.type === '0901' || p.type === '0933' ? 'none' : '';
     $('gridOpts').style.display = p.type === '0933' ? '' : 'none';
@@ -1112,7 +1126,7 @@ li.active { border-color:var(--accent); background:#fbf3e8; }
       const area = (current.width * current.height) / 1e6;
       let extra = `<span>Interno (L×P×H): <b>${fmt(current.inner.L)}×${fmt(current.inner.P)}×${fmt(current.inner.H)} mm</b></span>`;
       if (current.meta && current.meta.flapL > 0) {
-        extra += `<span>Altezza alette (su L): <b>${fmt(current.meta.flapL)} mm</b></span>`;
+        extra += `<span>Aletta su L: <b>${fmt(current.meta.flapL)} mm</b> · su P: <b>${fmt(current.meta.flapP)} mm</b></span>`;
       }
       if (p.type === '0901') {
         extra = `<span>Falda tagliata: <b>${fmt(current.width)}×${fmt(current.height)} mm</b></span>`;
@@ -1205,7 +1219,7 @@ li.active { border-color:var(--accent); background:#fbf3e8; }
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const ensureIds = (l) => l.map((it) => (it.id ? it : { ...it, id: newId() }));
   const snapshot = () => {
-    const it = { dimMode: current.params.dimMode };
+    const it = { dimMode: current.params.dimMode, innerMeet: $('innerMeet').checked };
     FIELDS.forEach((f) => { it[f] = $(f).value; });
     return it;
   };
@@ -1218,6 +1232,7 @@ li.active { border-color:var(--accent); background:#fbf3e8; }
 
   function openItem(it) {
     FIELDS.forEach((f) => { if (it[f] !== undefined) $(f).value = it[f]; });
+    if (it.innerMeet !== undefined) $('innerMeet').checked = !!it.innerMeet;
     document.querySelector(`input[name=dimMode][value=${it.dimMode || 'inner'}]`).checked = true;
     activeId = it.id;
     $('t').dispatchEvent(new Event('input'));
