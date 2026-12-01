@@ -25,21 +25,21 @@
     '0933': 'FEFCO 0933 (alveare)',
   };
   const HINTS = {
-    '0201': 'Americana standard: le alette esterne sui lati lunghi si incontrano a metà.',
-    '0202': 'Le alette esterne sui lati lunghi si sovrappongono al centro (regola «Sovrapposizione» nei parametri avanzati).',
-    '0203': 'Alette sui lati lunghi a tutta larghezza (sovrapposte), alette sui lati corti a metà.',
+    '0201': 'Americana standard: le alette esterne sui lati L si incontrano a metà del lato P (altezza aletta = P/2).',
+    '0202': 'Le alette esterne sui lati L si sovrappongono al centro (regola «Sovrapposizione» nei parametri avanzati).',
+    '0203': 'Alette sui lati lunghi L a tutta larghezza P (sovrapposte), alette sui lati corti P a metà.',
     '0204': 'Sia le alette esterne sia quelle interne arrivano a incontrarsi al centro senza fessure.',
     hsc: 'Mezza scatola americana: alette solo sopra, il fondo resta aperto.',
     '0211': 'Astuccio incollato sul fianco con coperchio e fondo a linguetta infilabile e invito per il pollice.',
     '0215': 'Astuccio con coperchio a linguetta sopra e fondo a coda di rondine (1-2-3 senza colla sul fondo).',
     '0427': 'Scatola a libro automontante senza colla: doppie pareti laterali con piedini a incastro e coperchio con orecchie.',
     '0401': 'Cartella a croce avvolgente per libri, cornici o lastre: piega prima i lati corti e poi quelli lunghi.',
-    tray: 'Vassoio aperto: base + 4 pareti, le linguette si incollano all\'interno degli angoli.',
+    tray: 'Vassoio aperto: base L×P + 4 pareti alte H, le linguette si incollano all\'interno degli angoli.',
     hinge: 'Un solo pezzo: il coperchio è attaccato alla parete posteriore, il risvolto copre la parete frontale.',
     lid: null,
-    sleeve: 'Fascia chiusa a 4 pannelli con aletta di incollaggio; altezza = lunghezza del manicotto.',
+    sleeve: 'Fascia chiusa a 4 pannelli (L, P, L, P) con aletta di incollaggio; H = altezza verticale del manicotto.',
     '0711': 'Scatola a fondo automatico (crash-lock): incolla i due triangoli a 45° sulle alette corte adiacenti.',
-    '0901': 'Falda piana interna: inserisci larghezza e profondità interne della scatola (il gioco riduce il bordo).',
+    '0901': 'Falda piana interna: inserisci lunghezza L e larghezza P interne della scatola (il gioco riduce il bordo).',
     '0933': 'Divisori a pettine incrociati: genera tutti i pezzi già pronti da tagliare e incastrare nella scatola.',
   };
   const STORE = 'scatole-plotter-v1';
@@ -70,28 +70,61 @@
     const reqPos = p.type === '0901' ? ['L', 'P', 't'] : ['L', 'P', 'H', 't'];
     for (const k of ['L', 'P', 't', 'glue', 'slot', 'tab', 'clearance', 'lidHeight', 'overlap'])
       if (!isFinite(p[k]) || p[k] < 0) return 'Controlla i valori inseriti.';
-    if (p.type !== '0901' && (!isFinite(p.H) || p.H <= 0)) return 'L\'altezza deve essere maggiore di zero.';
-    for (const k of reqPos) if (p[k] <= 0) return 'Larghezza, profondità e spessore devono essere maggiori di zero.';
+    if (p.type !== '0901' && (!isFinite(p.H) || p.H <= 0)) return 'L\'altezza H deve essere maggiore di zero.';
+    for (const k of reqPos) if (p[k] <= 0) return 'Lunghezza L, larghezza P e spessore devono essere maggiori di zero.';
     if (p.type === '0933' && (!isFinite(p.cellsL) || !isFinite(p.cellsP) || p.cellsL < 2 || p.cellsP < 2)) {
       return 'Inserisci almeno 2 celle per lato.';
     }
     return '';
   }
 
+  function dimOverlay(result, padL, padT, fs) {
+    if (!$('showDims').checked) return '';
+    const W = result.width;
+    const sw = Math.max(0.8, fs * 0.08);
+    let out = `<g stroke="#6b6257" fill="#4a433b" font-size="${fs}" font-family="system-ui,sans-serif" text-anchor="middle">`;
+    const yTop = fs * 1.35;
+    out += `<line x1="${padL}" y1="${yTop}" x2="${padL + W}" y2="${yTop}" stroke-width="${sw}"/>`;
+    out += `<line x1="${padL}" y1="${yTop - fs * 0.25}" x2="${padL}" y2="${yTop + fs * 0.25}" stroke-width="${sw}"/>`;
+    out += `<line x1="${padL + W}" y1="${yTop - fs * 0.25}" x2="${padL + W}" y2="${yTop + fs * 0.25}" stroke-width="${sw}"/>`;
+    out += `<text x="${padL + W / 2}" y="${fs * 1.02}" stroke="none">${fmt(W)} mm</text>`;
+
+    if (result.meta && result.params) {
+      const p = result.params, inn = result.inner, t = p.t;
+      const a = inn.L + t, b = inn.P + t, G = p.glue;
+      const T = Math.max(result.meta.flapL, result.meta.flapP - t / 2, 0);
+      const yMid = padT + T + result.meta.bodyH / 2;
+      const fsIn = fs * 0.85;
+      out += `<g stroke="none" fill="#5e554b" font-size="${fsIn}">`;
+      if (a > fsIn * 5) out += `<text x="${padL + G + a / 2}" y="${yMid}">L: ${fmt(inn.L)} · H: ${fmt(inn.H)}</text>`;
+      if (b > fsIn * 3.2) out += `<text x="${padL + G + a + b / 2}" y="${yMid}">P: ${fmt(inn.P)}</text>`;
+      if (result.meta.flapL >= fsIn * 1.1 && a > fsIn * 4.5) {
+        out += `<text x="${padL + G + a / 2}" y="${padT + T - result.meta.flapL / 2 + fsIn * 0.35}">aletta ${fmt(result.meta.flapL)} mm</text>`;
+      }
+      out += `</g>`;
+    }
+    out += `</g>`;
+    return out;
+  }
+
   function svg(result) {
-    const pad = 10, w = result.width + 2 * pad, h = result.height + 2 * pad;
-    const d = (p) => 'M' + p.pts.map(([x, y]) => `${x + pad} ${y + pad}`).join(' L') + (p.closed ? ' Z' : '');
+    const showD = $('showDims').checked;
+    const fs = Math.max(10, Math.min(20, Math.max(result.width, result.height) * 0.02));
+    const padL = showD ? 16 : 10, padT = showD ? Math.round(fs * 2.0) : 10, padB = 12;
+    const w = result.width + 2 * padL, h = result.height + padT + padB;
+    const d = (p) => 'M' + p.pts.map(([x, y]) => `${x + padL} ${y + padT}`).join(' L') + (p.closed ? ' Z' : '');
     const draw = (layer, attrs) => result.paths.filter((p) => p.layer === layer)
       .map((p) => `<path d="${d(p)}" ${attrs}/>`).join('');
     return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linejoin="round">
       ${draw('crease', 'stroke="#13e" stroke-width="1.2" vector-effect="non-scaling-stroke"')}
-      ${draw('cut', 'stroke="#e11" stroke-width="1.6" vector-effect="non-scaling-stroke"')}</svg>`;
+      ${draw('cut', 'stroke="#e11" stroke-width="1.6" vector-effect="non-scaling-stroke"')}
+      ${dimOverlay(result, padL, padT, fs)}</svg>`;
   }
 
   function dimsText(p) {
     if (p.type === '0901') return `${fmt(p.L)}×${fmt(p.P)} mm`;
-    if (p.type === '0933') return `${fmt(p.L)}×${fmt(p.H)}×${fmt(p.P)} mm (${p.cellsL}×${p.cellsP})`;
-    return `${fmt(p.L)}×${fmt(p.H)}×${fmt(p.P)} mm`;
+    if (p.type === '0933') return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm (${p.cellsL}×${p.cellsP})`;
+    return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm`;
   }
 
   function update() {
@@ -104,6 +137,7 @@
     const hasLidH = ['lid', 'hinge', '0211', '0215'].includes(p.type);
     const hasClear = ['lid', '0901', '0933'].includes(p.type);
     const hasTab = ['tray', 'lid', 'hinge'].includes(p.type);
+    const preferLgeP = ['0201', '0202', '0203', 'hsc', '0211', '0215', '0711'].includes(p.type);
 
     $('wrapH').style.visibility = p.type === '0901' ? 'hidden' : 'visible';
     $('dimModeRow').style.display = p.type === '0901' || p.type === '0933' ? 'none' : '';
@@ -117,17 +151,27 @@
     $('wrapClear').style.display = hasClear ? '' : 'none';
     $('tabOpt').style.display = hasTab ? '' : 'none';
 
+    if (!err && preferLgeP && p.P > p.L) {
+      $('swapBanner').style.display = '';
+      $('swapText').textContent = `Hai inserito Larghezza P (${fmt(p.P)} mm) maggiore di Lunghezza L (${fmt(p.L)} mm): nello standard FEFCO il lato lungo della base va in L così le alette esterne sono alte solo ${fmt(p.L / 2)} mm invece di ${fmt(p.P / 2)} mm.`;
+    } else {
+      $('swapBanner').style.display = 'none';
+    }
+
     $('dimHint').textContent = p.type === 'lid'
       ? (p.dimMode === 'inner'
-        ? 'Misure interne del fondo. Il coperchio viene calcolato per chiudersi sopra il fondo.'
-        : 'Larghezza e profondità esterne del coperchio chiuso; altezza = altezza interna del fondo.')
+        ? 'Misure interne del fondo (L×P×H). Il coperchio viene calcolato per chiudersi sopra il fondo.'
+        : 'Lunghezza L e larghezza P esterne del coperchio chiuso; H = altezza interna del fondo.')
       : HINTS[p.type];
 
     if (err) { current = null; return; }
     try {
       current = { ...Geometry.build(p), params: p };
       const area = (current.width * current.height) / 1e6;
-      let extra = `<span>Misure interne: <b>${fmt(current.inner.L)}×${fmt(current.inner.H)}×${fmt(current.inner.P)} mm</b></span>`;
+      let extra = `<span>Interno (L×P×H): <b>${fmt(current.inner.L)}×${fmt(current.inner.P)}×${fmt(current.inner.H)} mm</b></span>`;
+      if (current.meta && current.meta.flapL > 0) {
+        extra += `<span>Altezza alette (su L): <b>${fmt(current.meta.flapL)} mm</b></span>`;
+      }
       if (p.type === '0901') {
         extra = `<span>Falda tagliata: <b>${fmt(current.width)}×${fmt(current.height)} mm</b></span>`;
       } else if (p.type === '0933') {
@@ -144,10 +188,17 @@
     }
   }
 
+  $('btnSwapLP').onclick = () => {
+    const tmp = $('L').value;
+    $('L').value = $('P').value;
+    $('P').value = tmp;
+    update();
+  };
+
   function fileBase() {
     const p = current.params;
     const n = ($('name').value.trim() || 'scatola').replace(/[^\w\-]+/g, '_');
-    const dims = p.type === '0901' ? `${p.L}x${p.P}` : `${p.L}x${p.H}x${p.P}`;
+    const dims = p.type === '0901' ? `${p.L}x${p.P}` : `${p.L}x${p.P}x${p.H}`;
     return `${n}_${p.type}_${dims}_${p.t}mm`;
   }
 
@@ -176,7 +227,7 @@
     if (!current) return;
     const p = current.params;
     const label = $('label').checked
-      ? `${$('name').value || 'Scatola'} - ${TYPE_NAMES[p.type]} ${dimsText(p)} - cartone ${p.t} mm` : null;
+      ? `${$('name').value || 'Scatola'} - ${TYPE_NAMES[p.type]} LxPxH ${dimsText(p)} - cartone ${p.t} mm` : null;
     download(Export.toPDF(current, { margin: 10, label, title: fileBase() }), fileBase() + '.pdf', 'application/pdf');
   };
   $('btnDxf').onclick = () => {
@@ -194,7 +245,7 @@
   tPreset.value = '3';
 
   /* --- lista salvata --- */
-  const FIELDS = ['name', 'type', 'L', 'H', 'P', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'cutLayer', 'creaseLayer'];
+  const FIELDS = ['name', 'type', 'L', 'P', 'H', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'cutLayer', 'creaseLayer'];
   let mem = [];
   let persistent = true;
   try { localStorage.setItem(STORE + '-test', '1'); localStorage.removeItem(STORE + '-test'); } catch (e) { persistent = false; }
@@ -217,7 +268,7 @@
     return it;
   };
   const labelOf = (it) => {
-    const dims = it.type === '0901' ? `${it.L}×${it.P}` : `${it.L}×${it.H}×${it.P}`;
+    const dims = it.type === '0901' ? `${it.L}×${it.P}` : `${it.L}×${it.P}×${it.H}`;
     const grid = it.type === '0933' ? ` (${it.cellsL || 3}×${it.cellsP || 2})` : '';
     const ext = it.dimMode === 'outer' && it.type !== '0901' && it.type !== '0933' ? ' (est.)' : '';
     return `${TYPE_NAMES[it.type] || it.type} ${dims}${grid} – ${it.t} mm${ext}`;

@@ -1,9 +1,14 @@
 /*
  * Generazione della geometria di taglio (mm, asse Y verso il basso).
  *
+ * Convenzione FEFCO standard per tutte le scatole:
+ *  - L = Lunghezza base (1° lato apertura, di norma il lato lungo)
+ *  - P = Larghezza / Profondità base (2° lato apertura, di norma il lato corto)
+ *  - H = Altezza verticale della scatola (tra fondo e coperchio)
+ *
  * Ogni "path" è { layer: 'cut' | 'crease', pts: [[x,y],...], closed: bool }.
- * Le dimensioni di input sono SEMPRE convertite in dimensioni interne prima
- * di costruire il fustellato; lo spessore `t` compensa le cordonature.
+ * Le dimensioni di input vengono convertite in dimensioni interne prima di
+ * costruire il fustellato; lo spessore `t` compensa cordonature e spessori piega.
  */
 (function (root) {
   'use strict';
@@ -62,45 +67,87 @@
     const { L, P, H } = inner;
     const G = opt.glue;                       // aletta di incollaggio
     const s = opt.slot;                       // larghezza dei tagli tra alette
-    const a = L + t, b = P + t;               // pannelli (lato L, lato P)
-    const Hb = H + t;                         // altezza corpo
-    const half = P / 2 + t / 2;               // alette che si incontrano a metà
-    const full = P + t;                       // alette a tutta larghezza
-    const pso = Math.min(full, (P + Math.min(opt.overlap, P)) / 2 + t / 2); // parz. sovrapposte
-    const halfL = L / 2 + t / 2;              // alette corte fino al centro (0204)
+    // Pannelli: L+t, P+t, L+t, P+t/2 (il 4° pannello ha il bordo destro tagliato sul giunto colla)
+    const a = L + t, b = P + t, bEnd = P + t / 2;
+    const bottoms = variant === 'sleeve' ? 0 : variant === 'hsc' ? 1 : 2;
+    const Hb = H + bottoms * t;               // altezza corpo sui pannelli esterni L
+
+    // Alette sui pannelli L (piegano lungo P) e sui pannelli P (piegano lungo L: non devono mai superare L/2)
+    const halfP = r2(P / 2);
+    const halfInner = r2(Math.min(P / 2, L / 2));
+    const fullP = P;
+    const pso = r2(Math.min(fullP, (P + Math.min(opt.overlap, P)) / 2));
+    const halfL = r2(L / 2);
     const k = Math.min(8, G / 2);             // smusso aletta incollaggio
 
-    // altezze alette per pannello [L, P, L, P]
+    // Altezze alette misurate dalla rispettiva cordonatura per pannello [L, P, L, P]
     const fl = {
-      '0201': { top: [half, half, half, half], bot: [half, half, half, half] },
-      '0202': { top: [pso, half, pso, half], bot: [pso, half, pso, half] },
-      '0203': { top: [full, half, full, half], bot: [full, half, full, half] },
-      '0204': { top: [half, halfL, half, halfL], bot: [half, halfL, half, halfL] },
-      'hsc': { top: [half, half, half, half], bot: [0, 0, 0, 0] },
+      '0201': { top: [halfP, halfInner, halfP, halfInner], bot: [halfP, halfInner, halfP, halfInner] },
+      '0202': { top: [pso, halfInner, pso, halfInner], bot: [pso, halfInner, pso, halfInner] },
+      '0203': { top: [fullP, halfInner, fullP, halfInner], bot: [fullP, halfInner, fullP, halfInner] },
+      '0204': { top: [halfP, halfL, halfP, halfL], bot: [halfP, halfL, halfP, halfL] },
+      'hsc': { top: [halfP, halfInner, halfP, halfInner], bot: [0, 0, 0, 0] },
       'sleeve': { top: [0, 0, 0, 0], bot: [0, 0, 0, 0] },
     }[variant];
-    const T = Math.max(...fl.top), B = Math.max(...fl.bot);
 
-    const e = [G, G + a, G + a + b, G + 2 * a + b, G + 2 * a + 2 * b]; // bordi pannelli
-    const X = e[4], Yb = T + Hb;
+    // Sfalsamento cordonature (t/2) sui pannelli interni P così le alette esterne L chiudono in piano
+    const stepTop = variant === 'sleeve' ? [0, 0, 0, 0] : [0, t / 2, 0, t / 2];
+    const stepBot = bottoms === 2 ? [0, t / 2, 0, t / 2] : [0, 0, 0, 0];
+
+    const T = Math.max(...fl.top.map((h, i) => h - stepTop[i]), 0);
+    const yTopCr = [0, 1, 2, 3].map((i) => r2(T + stepTop[i]));
+    const Yb = r2(T + Hb);
+    const yBotCr = [0, 1, 2, 3].map((i) => r2(Yb - stepBot[i]));
+
+    const e = [G, G + a, G + a + b, G + 2 * a + b, G + 2 * a + b + bEnd];
     const xa = (i) => e[i] + (i > 0 ? s / 2 : 0);
     const xb = (i) => e[i + 1] - (i < 3 ? s / 2 : 0);
 
     const pts = [];
-    for (let i = 0; i < 4; i++) pts.push([xa(i), T], [xa(i), T - fl.top[i]], [xb(i), T - fl.top[i]], [xb(i), T]);
-    pts.push([X, Yb]);
-    for (let i = 3; i >= 0; i--) pts.push([xb(i), Yb], [xb(i), Yb + fl.bot[i]], [xa(i), Yb + fl.bot[i]], [xa(i), Yb]);
-    // aletta di incollaggio con angoli smussati
-    pts.push([G, Yb], [k, Yb], [0, Yb - k], [0, T + k], [k, T]);
+    // Lato superiore: i tagli tra le alette arrivano alla cordonatura più interna (max yTopCr adiacenti)
+    pts.push([G, yTopCr[0]]);
+    for (let i = 0; i < 4; i++) {
+      if (fl.top[i] > 0) {
+        pts.push([xa(i), yTopCr[i] - fl.top[i]], [xb(i), yTopCr[i] - fl.top[i]]);
+      }
+      if (i < 3) {
+        const ySlot = Math.max(yTopCr[i], yTopCr[i + 1]);
+        pts.push([xb(i), ySlot], [xa(i + 1), ySlot]);
+      } else {
+        pts.push([xb(3), yTopCr[3]]);
+      }
+    }
+
+    pts.push([e[4], yBotCr[3]]);
+
+    // Lato inferiore (da destra a sinistra)
+    for (let i = 3; i >= 0; i--) {
+      if (fl.bot[i] > 0) {
+        pts.push([xb(i), yBotCr[i] + fl.bot[i]], [xa(i), yBotCr[i] + fl.bot[i]]);
+      }
+      if (i > 0) {
+        const ySlot = Math.min(yBotCr[i], yBotCr[i - 1]);
+        pts.push([xa(i), ySlot], [xb(i - 1), ySlot]);
+      } else {
+        pts.push([xa(0), yBotCr[0]]);
+      }
+    }
+
+    // Aletta di incollaggio con angoli smussati
+    pts.push([G, yBotCr[0]], [k, yBotCr[0]], [0, yBotCr[0] - k], [0, yTopCr[0] + k], [k, yTopCr[0]]);
 
     const paths = [{ layer: 'cut', pts: simplify(pts), closed: true }];
+    const cr = (x1, y1, x2, y2) => paths.push({ layer: 'crease', pts: [[r2(x1), r2(y1)], [r2(x2), r2(y2)]], closed: false });
 
-    // cordonature verticali del corpo
-    for (const x of [e[0], e[1], e[2], e[3]]) paths.push({ layer: 'crease', pts: [[x, T], [x, Yb]], closed: false });
-    // cordonature orizzontali alla base delle alette (interrotte dai tagli)
+    // Cordonature verticali del corpo (tra i fondi delle fessure)
+    cr(e[0], yTopCr[0], e[0], yBotCr[0]);
+    for (let i = 1; i <= 3; i++) {
+      cr(e[i], Math.max(yTopCr[i - 1], yTopCr[i]), e[i], Math.min(yBotCr[i - 1], yBotCr[i]));
+    }
+    // Cordonature orizzontali alla base delle alette
     for (let i = 0; i < 4; i++) {
-      if (fl.top[i] > 0) paths.push({ layer: 'crease', pts: [[xa(i), T], [xb(i), T]], closed: false });
-      if (fl.bot[i] > 0) paths.push({ layer: 'crease', pts: [[xa(i), Yb], [xb(i), Yb]], closed: false });
+      if (fl.top[i] > 0) cr(xa(i), yTopCr[i], xb(i), yTopCr[i]);
+      if (fl.bot[i] > 0) cr(xa(i), yBotCr[i], xb(i), yBotCr[i]);
     }
     return normalize(paths);
   }
@@ -110,22 +157,21 @@
     const { L, P, H } = inner;
     const G = opt.glue;
     const s = Math.max(opt.slot, t);
-    const a = L + t, b = P + t;
+    const a = L + t, b = P + t, bEnd = P + t / 2;
     const Hb = H + 2 * t;
-    const Dlid = P + t;
+    const Dlid = P;                           // la linguetta entra dietro la parete frontale
     const Htuck = Math.max(12, Math.min(opt.lidHeight, Hb - 6));
-    const Ddust = Math.min(r2(0.62 * P + t), Dlid - t);
+    const Ddust = Math.max(8, Math.min(r2(0.58 * P), Dlid - t, r2(L / 2 - t)));
     const ins = Math.max(t, 1.5);
     const rTuck = Math.min(12, Htuck * 0.45, a * 0.2);
     const rThumb = Math.min(10, a * 0.12, Hb * 0.18);
     const k = Math.min(8, G / 2);
 
-    const e = [G, G + a, G + a + b, G + 2 * a + b, G + 2 * a + 2 * b];
+    const e = [G, G + a, G + a + b, G + 2 * a + b, G + 2 * a + b + bEnd];
     const Yt = Dlid + Htuck, Yb = Yt + Hb;
     const paths = [];
     const cr = (x1, y1, x2, y2) => paths.push({ layer: 'crease', pts: [[r2(x1), r2(y1)], [r2(x2), r2(y2)]], closed: false });
 
-    // Contorno superiore per pannello i (dir = -1 sopra, +1 sotto)
     const tuckPanel = (x1, x2, y0, dir) => {
       const yLid = y0 + dir * Dlid;
       const yTip = yLid + dir * Htuck;
@@ -168,7 +214,6 @@
     };
 
     const pts = [];
-    // Lato superiore: P0 = coperchio+linguetta, P1 = antipolvere, P2 = invito pollice, P3 = antipolvere
     pts.push(...tuckPanel(e[0], e[1] - s / 2, Yt, -1));
     pts.push(...dustFlap(e[1] + s / 2, e[2] - s / 2, Yt, -1, false));
     pts.push(...thumbEdge(e[2] + s / 2, e[3] - s / 2, Yt, -1));
@@ -176,29 +221,25 @@
 
     pts.push([e[4], Yb]);
 
-    // Lato inferiore
     if (!snapBottom) {
-      // FEFCO 0211: chiusura a incastro sul pannello frontale P2 (reverse tuck)
       pts.push(...dustFlap(e[3] + s / 2, e[4], Yb, 1, false));
       pts.push(...tuckPanel(e[2] + s / 2, e[3] - s / 2, Yb, 1));
       pts.push(...dustFlap(e[1] + s / 2, e[2] - s / 2, Yb, 1, true));
       pts.push(...thumbEdge(e[0], e[1] - s / 2, Yb, 1));
     } else {
-      // FEFCO 0215: fondo a coda di rondine (1-2-3 snap-lock)
-      const hHalf = P / 2 + t / 2;
-      const ext = Math.max(12, Math.min(22, P * 0.2));
-      const Dmain = Math.min(P + t, hHalf + ext);
+      const hHalf = P / 2;
+      const hSide = Math.max(8, Math.min(hHalf, r2(L / 2 - t)));
+      const ext = Math.max(10, Math.min(22, P * 0.2));
+      const Dmain = Math.min(P, hHalf + ext);
       const wNeck = Math.max(14, Math.min(a - 24, a * 0.36));
       const ear = Math.min(7, (a - wNeck) * 0.25);
-      const ch = Math.min(8, b * 0.18);
+      const ch = Math.min(8, b * 0.18, hSide * 0.4);
 
-      // P3 (lato corto destro): aletta sagomata a spalla
       {
         const x1 = e[3] + s / 2, x2 = e[4];
         cr(x1, Yb, x2, Yb);
-        pts.push([x2, Yb], [x2 - ch, Yb + hHalf], [x1 + ch, Yb + hHalf], [x1, Yb + hHalf * 0.55], [x1, Yb]);
+        pts.push([x2, Yb], [x2 - ch, Yb + hSide], [x1 + ch, Yb + hSide], [x1, Yb + hSide * 0.55], [x1, Yb]);
       }
-      // P2 (frontale): aletta femmina con scasso centrale a hHalf
       {
         const x1 = e[2] + s / 2, x2 = e[3] - s / 2, xm = (x1 + x2) / 2;
         const wSlot = wNeck + 2;
@@ -210,13 +251,11 @@
           [x1 + ins + 4, Yb + Dmain], [x1 + ins, Yb + Dmain - 4], [x1, Yb]
         );
       }
-      // P1 (lato corto sinistro): aletta sagomata simmetrica
       {
         const x1 = e[1] + s / 2, x2 = e[2] - s / 2;
         cr(x1, Yb, x2, Yb);
-        pts.push([x2, Yb], [x2, Yb + hHalf * 0.55], [x2 - ch, Yb + hHalf], [x1 + ch, Yb + hHalf], [x1, Yb]);
+        pts.push([x2, Yb], [x2, Yb + hSide * 0.55], [x2 - ch, Yb + hSide], [x1 + ch, Yb + hSide], [x1, Yb]);
       }
-      // P0 (posteriore): aletta maschio a coda di rondine
       {
         const x1 = e[0], x2 = e[1] - s / 2, xm = (x1 + x2) / 2;
         const ySh = Yb + hHalf - t, yNeck = Yb + hHalf + t;
@@ -230,7 +269,6 @@
       }
     }
 
-    // Aletta di incollaggio
     pts.push([G, Yb], [k, Yb], [0, Yb - k], [0, Yt + k], [k, Yt], [G, Yt]);
 
     paths.unshift({ layer: 'cut', pts: simplify(pts), closed: true });
@@ -241,31 +279,42 @@
   /* ---------- FEFCO 0711 (scatola a fondo automatico / crash-lock) ---------- */
   function box0711(inner, t, opt) {
     const { L, P, H } = inner;
-    if (L < 0.55 * P) throw new Error('Per FEFCO 0711 la larghezza deve essere almeno il 55% della profondità.');
+    if (L < 0.55 * P) throw new Error('Per FEFCO 0711 la lunghezza base (L) deve essere almeno il 55% della profondità base (P).');
     const G = opt.glue;
     const s = Math.max(opt.slot, t);
-    const a = L + t, b = P + t;
-    const Hb = H + t;
-    const T = P / 2 + t / 2;
-    const Fs = P / 2 + t / 2;
-    const Fb = Math.min(r2(0.64 * P + t), r2(a * 0.68));
+    const a = L + t, b = P + t, bEnd = P + t / 2;
+    const Hb = H + 2 * t;
+    const topOuter = r2(P / 2);
+    const topInner = r2(Math.min(P / 2, L / 2));
+    const stepTop = [0, t / 2, 0, t / 2];
+    const T = Math.max(topOuter, topInner - t / 2);
+    const yTopCr = [0, 1, 2, 3].map((i) => r2(T + stepTop[i]));
+    const flTop = [topOuter, topInner, topOuter, topInner];
+
+    const Fs = r2(Math.min(P / 2, L / 2));
+    const Fb = Math.min(r2(0.64 * P), r2(a * 0.68));
     const d45 = Math.min(r2(Fs * 0.85), r2(a * 0.36));
     const hook = Math.min(9, a * 0.05);
     const k = Math.min(8, G / 2);
 
-    const e = [G, G + a, G + a + b, G + 2 * a + b, G + 2 * a + 2 * b];
-    const Yb = T + Hb;
+    const e = [G, G + a, G + a + b, G + 2 * a + b, G + 2 * a + b + bEnd];
+    const Yb = r2(T + Hb);
     const xa = (i) => e[i] + (i > 0 ? s / 2 : 0);
     const xb = (i) => e[i + 1] - (i < 3 ? s / 2 : 0);
 
     const paths = [];
     const cr = (x1, y1, x2, y2) => paths.push({ layer: 'crease', pts: [[r2(x1), r2(y1)], [r2(x2), r2(y2)]], closed: false });
 
-    const pts = [];
-    // Alette superiori tipo 0201
+    const pts = [[G, yTopCr[0]]];
     for (let i = 0; i < 4; i++) {
-      pts.push([xa(i), T], [xa(i), 0], [xb(i), 0], [xb(i), T]);
-      cr(xa(i), T, xb(i), T);
+      pts.push([xa(i), yTopCr[i] - flTop[i]], [xb(i), yTopCr[i] - flTop[i]]);
+      cr(xa(i), yTopCr[i], xb(i), yTopCr[i]);
+      if (i < 3) {
+        const ySlot = Math.max(yTopCr[i], yTopCr[i + 1]);
+        pts.push([xb(i), ySlot], [xa(i + 1), ySlot]);
+      } else {
+        pts.push([xb(3), yTopCr[3]]);
+      }
     }
     pts.push([e[4], Yb]);
 
@@ -278,11 +327,10 @@
     const longBottom = (x1, x2) => {
       const xm = (x1 + x2) / 2;
       cr(x1, Yb, x2, Yb);
-      // cordonatura diagonale a 45° sul triangolo di incollaggio (lato destro dell'aletta)
       cr(x2, Yb, x2 - d45, Yb + d45);
       return [
         [x2, Yb], [x2 - 2, Yb + d45], [x2 - d45, Yb + d45],
-        [xm - 2, Yb + Fs - 2], [xm + hook, Yb + Fb],
+        [xm - 2, Yb + P / 2 - 2], [xm + hook, Yb + Fb],
         [x1 + 3, Yb + Fb], [x1, Yb],
       ];
     };
@@ -292,10 +340,11 @@
     pts.push(...shortBottom(xa(1), xb(1)));
     pts.push(...longBottom(xa(0), xb(0)));
 
-    pts.push([G, Yb], [k, Yb], [0, Yb - k], [0, T + k], [k, T]);
+    pts.push([G, Yb], [k, Yb], [0, Yb - k], [0, yTopCr[0] + k], [k, yTopCr[0]]);
 
     paths.unshift({ layer: 'cut', pts: simplify(pts), closed: true });
-    for (const x of [e[0], e[1], e[2], e[3]]) cr(x, T, x, Yb);
+    cr(e[0], yTopCr[0], e[0], Yb);
+    for (let i = 1; i <= 3; i++) cr(e[i], Math.max(yTopCr[i - 1], yTopCr[i]), e[i], Yb);
     return normalize(paths);
   }
 
@@ -305,8 +354,8 @@
     const BL = L + t, BP = P + t;
     const W1 = H + t;                         // pareti interne (sinistra/destra)
     const W2 = H + 2 * t;                     // pareti esterne (sopra/sotto, avvolgono quelle interne)
-    const Fx = L / 2;                         // falde sin/dx che si incontrano al centro
-    const Fy = P / 2 + t / 2;                 // falde sup/inf che si incontrano al centro
+    const Fx = r2(L / 2);                     // falde sin/dx che si incontrano al centro
+    const Fy = r2(P / 2);                     // falde sup/inf che si incontrano al centro senza sormonto
     const ins = t;
     const k = Math.min(6, Fx * 0.25, Fy * 0.25);
 
@@ -331,21 +380,21 @@
     if (H < 3 * t) throw new Error('Altezza troppo bassa rispetto allo spessore per la doppia parete FEFCO 0427.');
     const BL = L + 4 * t;                     // fondo tra le pareti esterne (2t per doppia parete su ogni lato)
     const BP = P + 2 * t;
-    const Hw = H + t;                         // altezza pareti principali
+    const Hside = H + t;                      // pareti laterali esterne e parete anteriore
+    const Hback = H + 2 * t;                  // parete posteriore (compensa il ponte superiore del fianco)
     const wRoll = 2 * t + 0.5;                // ponte superiore doppia parete
     const Hin = Math.max(H - t, 6);           // parete interna ripiegata
     const hFoot = t + 1.5;                    // sporgenza piedini di bloccaggio
     const sw = t + 0.5;                       // larghezza fessure sul fondo
     const gLock = 2 * t + 1.5;                // tasca anteriore per le orecchie del coperchio
     const g = Math.max(t, 1.5);               // scarico alette angolari
-    const Lear = Math.max(8, Math.min(Hw, (BP - gLock) / 2 - g - 2));
-    const LP = P + 2 * t;                     // profondità coperchio
+    const Lear = Math.max(8, Math.min(Hside, (BP - gLock) / 2 - g - 2));
+    const LP = P + t;                         // profondità coperchio (il risvolto scende dietro la parete anteriore)
     const Htuck = Math.max(H - t, 8);         // risvolto frontale coperchio
     const gWing = Math.max(2 * t, 2);         // intaglio tra coperchio e orecchie di chiusura
     const Wwing = Math.max(10, Math.min(P * 0.42, 45));
     const k = Math.min(5, Lear * 0.3, Wwing * 0.3);
 
-    // Posizioni Y delle fessure/piedini lungo il fondo [0 .. BP - gLock]
     const usableP = BP - gLock - t;
     const tabLen = usableP >= 110 ? Math.min(26, usableP * 0.22) : Math.min(34, usableP * 0.45);
     const slots = usableP >= 110
@@ -356,7 +405,6 @@
     const paths = [];
     const cr = (x1, y1, x2, y2) => paths.push({ layer: 'crease', pts: [[r2(x1), r2(y1)], [r2(x2), r2(y2)]], closed: false });
 
-    // Cordonature verticali del fondo x=0 e x=BL, interrotte in corrispondenza delle fessure
     const splitCrease = (x) => {
       let yCur = 0;
       for (const [ya, yb] of slots) {
@@ -368,69 +416,58 @@
     splitCrease(0);
     splitCrease(BL);
 
-    // Fessure rettangolari di bloccaggio sul fondo
     for (const [ya, yb] of slots) {
       paths.push({ layer: 'cut', pts: [[0, r2(ya)], [r2(sw), r2(ya)], [r2(sw), r2(yb)], [0, r2(yb)]], closed: true });
       paths.push({ layer: 'cut', pts: [[r2(BL - sw), r2(ya)], [r2(BL), r2(ya)], [r2(BL), r2(yb)], [r2(BL - sw), r2(yb)]], closed: true });
     }
 
-    const yLid = -Hw - LP;
+    const yLid = -Hback - LP;
     const yTip = yLid - Htuck;
     const ixL = 2 * t, ixR = BL - 2 * t;
 
     const pts = [];
-    // 1) Lato superiore: parete posteriore + coperchio + risvolto frontale con 2 orecchie laterali
     pts.push(
-      [0, -Hw], [0, yLid], [ixL, yLid],
+      [0, -Hback], [0, yLid], [ixL, yLid],
       [ixL, yLid - gWing], [ixL - Wwing + k, yLid - gWing], [ixL - Wwing, yLid - gWing - k],
       [ixL - Wwing, yTip + k], [ixL - Wwing + k, yTip], [ixL, yTip],
       [ixR, yTip],
       [ixR + Wwing - k, yTip], [ixR + Wwing, yTip + k],
       [ixR + Wwing, yLid - gWing - k], [ixR + Wwing - k, yLid - gWing], [ixR, yLid - gWing],
-      [ixR, yLid], [BL, yLid], [BL, -Hw]
+      [ixR, yLid], [BL, yLid], [BL, -Hback]
     );
-    // Aletta angolare posteriore destra
-    pts.push([BL + Lear - k, -Hw], [BL + Lear, -Hw + k], [BL + Lear, -g - k], [BL + Lear - k, -g], [BL, -g], [BL, 0]);
+    pts.push([BL + Lear - k, -Hback], [BL + Lear, -Hback + k], [BL + Lear, -g - k], [BL + Lear - k, -g], [BL, -g], [BL, 0]);
 
-    // 2) Doppia parete destra (dall'alto verso il basso lungo il bordo esterno con i piedini)
-    const xR1 = BL + Hw, xR2 = xR1 + wRoll, xR3 = xR2 + Hin;
+    const xR1 = BL + Hside, xR2 = xR1 + wRoll, xR3 = xR2 + Hin;
     pts.push([xR2, 0], [xR2, t], [xR3, t]);
     for (const [ya, yb] of slots) {
       pts.push([xR3, ya + 0.5], [xR3 + hFoot, ya + 1], [xR3 + hFoot, yb - 1], [xR3, yb - 0.5]);
     }
     pts.push([xR3, BP - gLock], [xR2, BP - gLock], [xR2, BP], [BL, BP]);
 
-    // 3) Parete anteriore + alette angolari anteriori (destra e sinistra)
     pts.push(
-      [BL, BP + g], [BL + Lear - k, BP + g], [BL + Lear, BP + g + k], [BL + Lear, BP + Hw - k], [BL + Lear - k, BP + Hw],
-      [BL, BP + Hw], [0, BP + Hw],
-      [-Lear + k, BP + Hw], [-Lear, BP + Hw - k], [-Lear, BP + g + k], [-Lear + k, BP + g], [0, BP + g], [0, BP]
+      [BL, BP + g], [BL + Lear - k, BP + g], [BL + Lear, BP + g + k], [BL + Lear, BP + Hside - k], [BL + Lear - k, BP + Hside],
+      [BL, BP + Hside], [0, BP + Hside],
+      [-Lear + k, BP + Hside], [-Lear, BP + Hside - k], [-Lear, BP + g + k], [-Lear + k, BP + g], [0, BP + g], [0, BP]
     );
 
-    // 4) Doppia parete sinistra (dal basso verso l'alto)
-    const xL1 = -Hw, xL2 = xL1 - wRoll, xL3 = xL2 - Hin;
+    const xL1 = -Hside, xL2 = xL1 - wRoll, xL3 = xL2 - Hin;
     pts.push([xL2, BP], [xL2, BP - gLock], [xL3, BP - gLock]);
     for (const [ya, yb] of [...slots].reverse()) {
       pts.push([xL3, yb - 0.5], [xL3 - hFoot, yb - 1], [xL3 - hFoot, ya + 1], [xL3, ya + 0.5]);
     }
     pts.push([xL3, t], [xL2, t], [xL2, 0], [0, 0]);
 
-    // Aletta angolare posteriore sinistra
-    pts.push([0, -g], [-Lear + k, -g], [-Lear, -g - k], [-Lear, -Hw + k], [-Lear + k, -Hw]);
+    pts.push([0, -g], [-Lear + k, -g], [-Lear, -g - k], [-Lear, -Hback + k], [-Lear + k, -Hback]);
 
     paths.unshift({ layer: 'cut', pts: simplify(pts), closed: true });
 
-    // Cordonature orizzontali e verticali
     cr(0, 0, BL, 0);
     cr(0, BP, BL, BP);
-    cr(0, -Hw, BL, -Hw);
+    cr(0, -Hback, BL, -Hback);
     cr(ixL, yLid, ixR, yLid);
-    // Orecchie del coperchio
     cr(ixL, yTip, ixL, yLid - gWing);
     cr(ixR, yTip, ixR, yLid - gWing);
-    // Cerniere alette angolari
-    for (const x of [0, BL]) { cr(x, -Hw, x, -g); cr(x, BP + g, x, BP + Hw); }
-    // Doppie cordonature pareti laterali
+    for (const x of [0, BL]) { cr(x, -Hback, x, -g); cr(x, BP + g, x, BP + Hside); }
     cr(xR1, 0, xR1, BP); cr(xR2, t, xR2, BP - gLock);
     cr(xL1, 0, xL1, BP); cr(xL2, t, xL2, BP - gLock);
 
@@ -459,19 +496,17 @@
     const paths = [{ layer: 'cut', pts, closed: true }];
     const cr = (x1, y1, x2, y2) => paths.push({ layer: 'crease', pts: [[x1, y1], [x2, y2]], closed: false });
     if (hinged) {
-      // coperchio attaccato alla parete posteriore + risvolto frontale
-      const LP = BP + t;                          // profondità coperchio
-      const Hl = Math.min(opt.lidHeight, Hh);     // altezza risvolto
+      const LP = BP + t;                          // coperchio esterno alla parete anteriore
+      const Hl = Math.min(opt.lidHeight, Hh);
       const c = Math.min(5, Hl / 2), ins = Math.max(t, 1);
       const y1 = -Hh - LP, y2 = y1 - Hl;
       pts.splice(1, 0,
         [0, y1], [ins, y1], [ins, y2 + c], [ins + c, y2],
         [BL - ins - c, y2], [BL - ins, y2 + c], [BL - ins, y1], [BL, y1]);
-      cr(0, -Hh, BL, -Hh);                        // cerniera coperchio
-      cr(ins, y1, BL - ins, y1);                  // piega risvolto
+      cr(0, -Hh, BL, -Hh);
+      cr(ins, y1, BL - ins, y1);
     }
     cr(0, 0, BL, 0); cr(0, BP, BL, BP); cr(0, 0, 0, BP); cr(BL, 0, BL, BP);
-    // cerniere linguette
     for (const x of [0, BL]) { cr(x, -Hh, x, -g); cr(x, BP + g, x, BP + Hh); }
     return normalize(paths);
   }
@@ -507,8 +542,8 @@
     const WL = inner.L - 2 * c;
     const WP = inner.P - 2 * c;
     const Hd = inner.H - c;
-    const sw = t + 0.3;                           // larghezza intagli d'incastro
-    const sd = Hd / 2 + 0.5;                      // profondità intagli (metà altezza)
+    const sw = t + 0.3;
+    const sd = Hd / 2 + 0.5;
     if (WL / nL <= sw + 4 || WP / nP <= sw + 4) {
       throw new Error('Troppe celle rispetto alle dimensioni e allo spessore.');
     }
@@ -534,12 +569,25 @@
 
     const paths = [];
     const gap = 8;
-    // (nP - 1) pettini lunghi WL (con nL - 1 intagli ciascuno)
     for (let j = 0; j < nP - 1; j++) paths.push(strip(WL, nL, 0, j * (Hd + gap)));
-    // (nL - 1) pettini corti WP affiancati a destra (con nP - 1 intagli ciascuno)
     const xCol2 = WL + 12;
     for (let i = 0; i < nL - 1; i++) paths.push(strip(WP, nP, xCol2, i * (Hd + gap)));
     return normalize(paths);
+  }
+
+  /* ---------- Metadati di riepilogo quote per l'interfaccia ---------- */
+  function summaryMeta(type, inner, t, opt) {
+    if (['0201', '0202', '0203', '0204', 'hsc'].includes(type)) {
+      const halfP = r2(P_half(type, inner, opt));
+      const halfIn = type === '0204' ? r2(inner.L / 2) : r2(Math.min(inner.P / 2, inner.L / 2));
+      return { flapL: halfP, flapP: halfIn, bodyH: r2(inner.H + (type === 'hsc' ? t : 2 * t)) };
+    }
+    return null;
+  }
+  function P_half(type, inner, opt) {
+    if (type === '0203') return inner.P;
+    if (type === '0202') return Math.min(inner.P, (inner.P + Math.min(opt.overlap, inner.P)) / 2);
+    return inner.P / 2;
   }
 
   /* ---------- API ---------- */
@@ -560,12 +608,13 @@
       } else if (type === '0401') {
         inner = { L: params.L - 2 * t, P: params.P - 2 * t, H: params.H - 3 * t };
       } else if (type === '0427') {
-        inner = { L: params.L - 4 * t, P: params.P - 2 * t, H: params.H - 2 * t };
+        inner = { L: params.L - 4 * t, P: params.P - 2 * t, H: params.H - 3 * t };
       } else if (type === '0901' || type === '0933') {
         inner = { L: params.L, P: params.P, H: params.H };
       } else {
-        const bottoms = type === 'sleeve' ? 0 : type === 'hsc' ? 1 : 2;
-        inner = { L: params.L - 2 * t, P: params.P - 2 * t, H: params.H - bottoms * t };
+        // 0201..0204, 0211, 0215, 0711 hanno 2 spessori per lato in pianta e 4 spessori alette in altezza (2 per hsc, 0 per sleeve)
+        const hLayers = type === 'sleeve' ? 0 : type === 'hsc' ? 2 : 4;
+        inner = { L: params.L - 2 * t, P: params.P - 2 * t, H: params.H - hLayers * t };
       }
     }
     if (inner.L <= 0 || inner.P <= 0 || (type !== '0901' && inner.H <= 0)) {
@@ -586,7 +635,7 @@
     else paths = slotted(inner, t, opt, type);
 
     const b = bounds(paths);
-    return { paths, width: r2(b.w), height: r2(b.h), inner };
+    return { paths, width: r2(b.w), height: r2(b.h), inner, meta: summaryMeta(type, inner, t, opt) };
   }
 
   const api = { build, bounds, translate, normalize };

@@ -24,7 +24,12 @@ input:focus, select:focus { outline:2px solid var(--accent); outline-offset:-1px
 .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; align-items:end; }
 .seg { display:flex; gap:14px; margin-bottom:10px; }
 .seg label { margin:0; color:var(--ink); font-size:13px; }
-.chk { display:flex; gap:6px; align-items:center; color:var(--ink); }
+.dim-guide { display:flex; align-items:center; gap:10px; background:#faf7f1; border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin-bottom:10px; font-size:11.5px; color:var(--muted); line-height:1.35; }
+.dim-guide b { color:var(--ink); }
+.dim-guide svg { flex-shrink:0; }
+.warn-box { background:#fff7e6; border:1px solid #e6b86a; border-radius:6px; padding:8px 10px; margin:0 0 10px; font-size:12px; color:#6b4708; display:flex; flex-direction:column; gap:6px; }
+.warn-box button { padding:5px 8px; font-size:12px; font-weight:600; align-self:flex-start; background:#fff; border-color:#d49d3b; }
+.chk { display:flex; gap:6px; align-items:center; color:var(--ink); margin-bottom:0; }
 .chk input { margin:0; }
 .hint { font-size:12px; color:var(--muted); margin:0 0 8px; }
 details { margin:8px 0 14px; }
@@ -37,23 +42,22 @@ button.primary:hover { filter:brightness(1.08); }
 button.ghost { width:100%; margin-top:8px; }
 .error { color:#c0392b; font-size:13px; min-height:1em; margin:8px 0 0; }
 .preview { min-height:420px; }
-.info { display:flex; gap:20px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-bottom:8px; }
+.info { display:flex; gap:18px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-bottom:8px; }
 .info b { color:var(--ink); }
 .canvas { background:#fafafa; background-image:linear-gradient(#eee 1px,transparent 1px),linear-gradient(90deg,#eee 1px,transparent 1px); background-size:20px 20px; border:1px solid var(--line); border-radius:6px; padding:12px; }
 .canvas svg { width:100%; height:auto; max-height:70vh; display:block; }
-.legend { display:flex; gap:18px; margin-top:8px; font-size:12px; color:var(--muted); }
+.legend { display:flex; gap:18px; align-items:center; flex-wrap:wrap; margin-top:8px; font-size:12px; color:var(--muted); }
 .l { display:inline-block; width:26px; height:0; border-top:2px solid; vertical-align:middle; margin-right:4px; }
 .l.cut { border-color:#e11; } .l.crease { border-color:#13e; }
 ul { list-style:none; margin:0; padding:0; }
 li { border:1px solid var(--line); border-radius:6px; padding:8px; margin-bottom:8px; font-size:13px; }
 li .meta { color:var(--muted); font-size:12px; }
-li .btns { display:flex; gap:6px; margin-top:6px; }
+li .btns { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
 li button { padding:4px 8px; font-size:12px; }
+li.active { border-color:var(--accent); background:#fbf3e8; }
 .dl { font-size:12px; color:var(--muted); margin-top:8px; word-break:break-word; }
 .dl a { color:var(--accent); font-weight:600; font-size:14px; }
 .dl p { margin:0; }
-li.active { border-color:var(--accent); background:#fbf3e8; }
-li .btns { flex-wrap:wrap; }
 
 </style>
 </head>
@@ -105,15 +109,32 @@ li .btns { flex-wrap:wrap; }
         <label><input type="radio" name="dimMode" value="outer"> Misure esterne</label>
       </div>
 
+      <div class="dim-guide" aria-hidden="true">
+        <svg viewBox="0 0 116 64" width="104" height="58">
+          <polygon points="16,22 66,12 100,24 50,34" fill="#f5ead8" stroke="#7a7266" stroke-width="1.2"/>
+          <polygon points="16,22 50,34 50,56 16,44" fill="#eadbc3" stroke="#7a7266" stroke-width="1.2"/>
+          <polygon points="50,34 100,24 100,46 50,56" fill="#dfd0b6" stroke="#7a7266" stroke-width="1.2"/>
+          <text x="28" y="57" font-size="10" font-weight="700" fill="#b8742a">P</text>
+          <text x="76" y="57" font-size="10" font-weight="700" fill="#b8742a">L</text>
+          <text x="104" y="38" font-size="10" font-weight="700" fill="#2b2620">H</text>
+        </svg>
+        <span>Ordine standard <b>FEFCO (L × P × H)</b>:<br><b>L × P</b> = pianta/bocca della scatola · <b>H</b> = altezza verticale</span>
+      </div>
+
       <div class="row3">
-        <label>Larghezza (mm)<input id="L" type="number" min="1" step="0.5" value="300"></label>
-        <label id="wrapH">Altezza (mm)<input id="H" type="number" min="1" step="0.5" value="200"></label>
-        <label>Profondità (mm)<input id="P" type="number" min="1" step="0.5" value="150"></label>
+        <label>Lunghezza L (mm)<input id="L" type="number" min="1" step="0.5" value="300"></label>
+        <label>Larghezza P (mm)<input id="P" type="number" min="1" step="0.5" value="150"></label>
+        <label id="wrapH">Altezza H (mm)<input id="H" type="number" min="1" step="0.5" value="200"></label>
+      </div>
+
+      <div id="swapBanner" class="warn-box" style="display:none">
+        <span id="swapText"></span>
+        <button type="button" id="btnSwapLP">⇄ Scambia L e P</button>
       </div>
 
       <div class="row2" id="gridOpts" style="display:none">
-        <label>Celle in larghezza<input id="cellsL" type="number" min="2" max="20" step="1" value="3"></label>
-        <label>Celle in profondità<input id="cellsP" type="number" min="2" max="20" step="1" value="2"></label>
+        <label>Celle in lunghezza L<input id="cellsL" type="number" min="2" max="20" step="1" value="3"></label>
+        <label>Celle in larghezza P<input id="cellsP" type="number" min="2" max="20" step="1" value="2"></label>
       </div>
 
       <p class="hint" id="dimHint"></p>
@@ -163,6 +184,7 @@ li .btns { flex-wrap:wrap; }
       <div class="legend">
         <span><i class="l cut"></i> Taglio</span>
         <span><i class="l crease"></i> Cordonatura</span>
+        <label class="chk" style="margin-left:auto"><input id="showDims" type="checkbox" checked> Quote a video (non esportate)</label>
       </div>
     </section>
 
@@ -184,9 +206,14 @@ li .btns { flex-wrap:wrap; }
 /*
  * Generazione della geometria di taglio (mm, asse Y verso il basso).
  *
+ * Convenzione FEFCO standard per tutte le scatole:
+ *  - L = Lunghezza base (1° lato apertura, di norma il lato lungo)
+ *  - P = Larghezza / Profondità base (2° lato apertura, di norma il lato corto)
+ *  - H = Altezza verticale della scatola (tra fondo e coperchio)
+ *
  * Ogni "path" è { layer: 'cut' | 'crease', pts: [[x,y],...], closed: bool }.
- * Le dimensioni di input sono SEMPRE convertite in dimensioni interne prima
- * di costruire il fustellato; lo spessore `t` compensa le cordonature.
+ * Le dimensioni di input vengono convertite in dimensioni interne prima di
+ * costruire il fustellato; lo spessore `t` compensa cordonature e spessori piega.
  */
 (function (root) {
   'use strict';
@@ -245,45 +272,87 @@ li .btns { flex-wrap:wrap; }
     const { L, P, H } = inner;
     const G = opt.glue;                       // aletta di incollaggio
     const s = opt.slot;                       // larghezza dei tagli tra alette
-    const a = L + t, b = P + t;               // pannelli (lato L, lato P)
-    const Hb = H + t;                         // altezza corpo
-    const half = P / 2 + t / 2;               // alette che si incontrano a metà
-    const full = P + t;                       // alette a tutta larghezza
-    const pso = Math.min(full, (P + Math.min(opt.overlap, P)) / 2 + t / 2); // parz. sovrapposte
-    const halfL = L / 2 + t / 2;              // alette corte fino al centro (0204)
+    // Pannelli: L+t, P+t, L+t, P+t/2 (il 4° pannello ha il bordo destro tagliato sul giunto colla)
+    const a = L + t, b = P + t, bEnd = P + t / 2;
+    const bottoms = variant === 'sleeve' ? 0 : variant === 'hsc' ? 1 : 2;
+    const Hb = H + bottoms * t;               // altezza corpo sui pannelli esterni L
+
+    // Alette sui pannelli L (piegano lungo P) e sui pannelli P (piegano lungo L: non devono mai superare L/2)
+    const halfP = r2(P / 2);
+    const halfInner = r2(Math.min(P / 2, L / 2));
+    const fullP = P;
+    const pso = r2(Math.min(fullP, (P + Math.min(opt.overlap, P)) / 2));
+    const halfL = r2(L / 2);
     const k = Math.min(8, G / 2);             // smusso aletta incollaggio
 
-    // altezze alette per pannello [L, P, L, P]
+    // Altezze alette misurate dalla rispettiva cordonatura per pannello [L, P, L, P]
     const fl = {
-      '0201': { top: [half, half, half, half], bot: [half, half, half, half] },
-      '0202': { top: [pso, half, pso, half], bot: [pso, half, pso, half] },
-      '0203': { top: [full, half, full, half], bot: [full, half, full, half] },
-      '0204': { top: [half, halfL, half, halfL], bot: [half, halfL, half, halfL] },
-      'hsc': { top: [half, half, half, half], bot: [0, 0, 0, 0] },
+      '0201': { top: [halfP, halfInner, halfP, halfInner], bot: [halfP, halfInner, halfP, halfInner] },
+      '0202': { top: [pso, halfInner, pso, halfInner], bot: [pso, halfInner, pso, halfInner] },
+      '0203': { top: [fullP, halfInner, fullP, halfInner], bot: [fullP, halfInner, fullP, halfInner] },
+      '0204': { top: [halfP, halfL, halfP, halfL], bot: [halfP, halfL, halfP, halfL] },
+      'hsc': { top: [halfP, halfInner, halfP, halfInner], bot: [0, 0, 0, 0] },
       'sleeve': { top: [0, 0, 0, 0], bot: [0, 0, 0, 0] },
     }[variant];
-    const T = Math.max(...fl.top), B = Math.max(...fl.bot);
 
-    const e = [G, G + a, G + a + b, G + 2 * a + b, G + 2 * a + 2 * b]; // bordi pannelli
-    const X = e[4], Yb = T + Hb;
+    // Sfalsamento cordonature (t/2) sui pannelli interni P così le alette esterne L chiudono in piano
+    const stepTop = variant === 'sleeve' ? [0, 0, 0, 0] : [0, t / 2, 0, t / 2];
+    const stepBot = bottoms === 2 ? [0, t / 2, 0, t / 2] : [0, 0, 0, 0];
+
+    const T = Math.max(...fl.top.map((h, i) => h - stepTop[i]), 0);
+    const yTopCr = [0, 1, 2, 3].map((i) => r2(T + stepTop[i]));
+    const Yb = r2(T + Hb);
+    const yBotCr = [0, 1, 2, 3].map((i) => r2(Yb - stepBot[i]));
+
+    const e = [G, G + a, G + a + b, G + 2 * a + b, G + 2 * a + b + bEnd];
     const xa = (i) => e[i] + (i > 0 ? s / 2 : 0);
     const xb = (i) => e[i + 1] - (i < 3 ? s / 2 : 0);
 
     const pts = [];
-    for (let i = 0; i < 4; i++) pts.push([xa(i), T], [xa(i), T - fl.top[i]], [xb(i), T - fl.top[i]], [xb(i), T]);
-    pts.push([X, Yb]);
-    for (let i = 3; i >= 0; i--) pts.push([xb(i), Yb], [xb(i), Yb + fl.bot[i]], [xa(i), Yb + fl.bot[i]], [xa(i), Yb]);
-    // aletta di incollaggio con angoli smussati
-    pts.push([G, Yb], [k, Yb], [0, Yb - k], [0, T + k], [k, T]);
+    // Lato superiore: i tagli tra le alette arrivano alla cordonatura più interna (max yTopCr adiacenti)
+    pts.push([G, yTopCr[0]]);
+    for (let i = 0; i < 4; i++) {
+      if (fl.top[i] > 0) {
+        pts.push([xa(i), yTopCr[i] - fl.top[i]], [xb(i), yTopCr[i] - fl.top[i]]);
+      }
+      if (i < 3) {
+        const ySlot = Math.max(yTopCr[i], yTopCr[i + 1]);
+        pts.push([xb(i), ySlot], [xa(i + 1), ySlot]);
+      } else {
+        pts.push([xb(3), yTopCr[3]]);
+      }
+    }
+
+    pts.push([e[4], yBotCr[3]]);
+
+    // Lato inferiore (da destra a sinistra)
+    for (let i = 3; i >= 0; i--) {
+      if (fl.bot[i] > 0) {
+        pts.push([xb(i), yBotCr[i] + fl.bot[i]], [xa(i), yBotCr[i] + fl.bot[i]]);
+      }
+      if (i > 0) {
+        const ySlot = Math.min(yBotCr[i], yBotCr[i - 1]);
+        pts.push([xa(i), ySlot], [xb(i - 1), ySlot]);
+      } else {
+        pts.push([xa(0), yBotCr[0]]);
+      }
+    }
+
+    // Aletta di incollaggio con angoli smussati
+    pts.push([G, yBotCr[0]], [k, yBotCr[0]], [0, yBotCr[0] - k], [0, yTopCr[0] + k], [k, yTopCr[0]]);
 
     const paths = [{ layer: 'cut', pts: simplify(pts), closed: true }];
+    const cr = (x1, y1, x2, y2) => paths.push({ layer: 'crease', pts: [[r2(x1), r2(y1)], [r2(x2), r2(y2)]], closed: false });
 
-    // cordonature verticali del corpo
-    for (const x of [e[0], e[1], e[2], e[3]]) paths.push({ layer: 'crease', pts: [[x, T], [x, Yb]], closed: false });
-    // cordonature orizzontali alla base delle alette (interrotte dai tagli)
+    // Cordonature verticali del corpo (tra i fondi delle fessure)
+    cr(e[0], yTopCr[0], e[0], yBotCr[0]);
+    for (let i = 1; i <= 3; i++) {
+      cr(e[i], Math.max(yTopCr[i - 1], yTopCr[i]), e[i], Math.min(yBotCr[i - 1], yBotCr[i]));
+    }
+    // Cordonature orizzontali alla base delle alette
     for (let i = 0; i < 4; i++) {
-      if (fl.top[i] > 0) paths.push({ layer: 'crease', pts: [[xa(i), T], [xb(i), T]], closed: false });
-      if (fl.bot[i] > 0) paths.push({ layer: 'crease', pts: [[xa(i), Yb], [xb(i), Yb]], closed: false });
+      if (fl.top[i] > 0) cr(xa(i), yTopCr[i], xb(i), yTopCr[i]);
+      if (fl.bot[i] > 0) cr(xa(i), yBotCr[i], xb(i), yBotCr[i]);
     }
     return normalize(paths);
   }
@@ -293,22 +362,21 @@ li .btns { flex-wrap:wrap; }
     const { L, P, H } = inner;
     const G = opt.glue;
     const s = Math.max(opt.slot, t);
-    const a = L + t, b = P + t;
+    const a = L + t, b = P + t, bEnd = P + t / 2;
     const Hb = H + 2 * t;
-    const Dlid = P + t;
+    const Dlid = P;                           // la linguetta entra dietro la parete frontale
     const Htuck = Math.max(12, Math.min(opt.lidHeight, Hb - 6));
-    const Ddust = Math.min(r2(0.62 * P + t), Dlid - t);
+    const Ddust = Math.max(8, Math.min(r2(0.58 * P), Dlid - t, r2(L / 2 - t)));
     const ins = Math.max(t, 1.5);
     const rTuck = Math.min(12, Htuck * 0.45, a * 0.2);
     const rThumb = Math.min(10, a * 0.12, Hb * 0.18);
     const k = Math.min(8, G / 2);
 
-    const e = [G, G + a, G + a + b, G + 2 * a + b, G + 2 * a + 2 * b];
+    const e = [G, G + a, G + a + b, G + 2 * a + b, G + 2 * a + b + bEnd];
     const Yt = Dlid + Htuck, Yb = Yt + Hb;
     const paths = [];
     const cr = (x1, y1, x2, y2) => paths.push({ layer: 'crease', pts: [[r2(x1), r2(y1)], [r2(x2), r2(y2)]], closed: false });
 
-    // Contorno superiore per pannello i (dir = -1 sopra, +1 sotto)
     const tuckPanel = (x1, x2, y0, dir) => {
       const yLid = y0 + dir * Dlid;
       const yTip = yLid + dir * Htuck;
@@ -351,7 +419,6 @@ li .btns { flex-wrap:wrap; }
     };
 
     const pts = [];
-    // Lato superiore: P0 = coperchio+linguetta, P1 = antipolvere, P2 = invito pollice, P3 = antipolvere
     pts.push(...tuckPanel(e[0], e[1] - s / 2, Yt, -1));
     pts.push(...dustFlap(e[1] + s / 2, e[2] - s / 2, Yt, -1, false));
     pts.push(...thumbEdge(e[2] + s / 2, e[3] - s / 2, Yt, -1));
@@ -359,29 +426,25 @@ li .btns { flex-wrap:wrap; }
 
     pts.push([e[4], Yb]);
 
-    // Lato inferiore
     if (!snapBottom) {
-      // FEFCO 0211: chiusura a incastro sul pannello frontale P2 (reverse tuck)
       pts.push(...dustFlap(e[3] + s / 2, e[4], Yb, 1, false));
       pts.push(...tuckPanel(e[2] + s / 2, e[3] - s / 2, Yb, 1));
       pts.push(...dustFlap(e[1] + s / 2, e[2] - s / 2, Yb, 1, true));
       pts.push(...thumbEdge(e[0], e[1] - s / 2, Yb, 1));
     } else {
-      // FEFCO 0215: fondo a coda di rondine (1-2-3 snap-lock)
-      const hHalf = P / 2 + t / 2;
-      const ext = Math.max(12, Math.min(22, P * 0.2));
-      const Dmain = Math.min(P + t, hHalf + ext);
+      const hHalf = P / 2;
+      const hSide = Math.max(8, Math.min(hHalf, r2(L / 2 - t)));
+      const ext = Math.max(10, Math.min(22, P * 0.2));
+      const Dmain = Math.min(P, hHalf + ext);
       const wNeck = Math.max(14, Math.min(a - 24, a * 0.36));
       const ear = Math.min(7, (a - wNeck) * 0.25);
-      const ch = Math.min(8, b * 0.18);
+      const ch = Math.min(8, b * 0.18, hSide * 0.4);
 
-      // P3 (lato corto destro): aletta sagomata a spalla
       {
         const x1 = e[3] + s / 2, x2 = e[4];
         cr(x1, Yb, x2, Yb);
-        pts.push([x2, Yb], [x2 - ch, Yb + hHalf], [x1 + ch, Yb + hHalf], [x1, Yb + hHalf * 0.55], [x1, Yb]);
+        pts.push([x2, Yb], [x2 - ch, Yb + hSide], [x1 + ch, Yb + hSide], [x1, Yb + hSide * 0.55], [x1, Yb]);
       }
-      // P2 (frontale): aletta femmina con scasso centrale a hHalf
       {
         const x1 = e[2] + s / 2, x2 = e[3] - s / 2, xm = (x1 + x2) / 2;
         const wSlot = wNeck + 2;
@@ -393,13 +456,11 @@ li .btns { flex-wrap:wrap; }
           [x1 + ins + 4, Yb + Dmain], [x1 + ins, Yb + Dmain - 4], [x1, Yb]
         );
       }
-      // P1 (lato corto sinistro): aletta sagomata simmetrica
       {
         const x1 = e[1] + s / 2, x2 = e[2] - s / 2;
         cr(x1, Yb, x2, Yb);
-        pts.push([x2, Yb], [x2, Yb + hHalf * 0.55], [x2 - ch, Yb + hHalf], [x1 + ch, Yb + hHalf], [x1, Yb]);
+        pts.push([x2, Yb], [x2, Yb + hSide * 0.55], [x2 - ch, Yb + hSide], [x1 + ch, Yb + hSide], [x1, Yb]);
       }
-      // P0 (posteriore): aletta maschio a coda di rondine
       {
         const x1 = e[0], x2 = e[1] - s / 2, xm = (x1 + x2) / 2;
         const ySh = Yb + hHalf - t, yNeck = Yb + hHalf + t;
@@ -413,7 +474,6 @@ li .btns { flex-wrap:wrap; }
       }
     }
 
-    // Aletta di incollaggio
     pts.push([G, Yb], [k, Yb], [0, Yb - k], [0, Yt + k], [k, Yt], [G, Yt]);
 
     paths.unshift({ layer: 'cut', pts: simplify(pts), closed: true });
@@ -424,31 +484,42 @@ li .btns { flex-wrap:wrap; }
   /* ---------- FEFCO 0711 (scatola a fondo automatico / crash-lock) ---------- */
   function box0711(inner, t, opt) {
     const { L, P, H } = inner;
-    if (L < 0.55 * P) throw new Error('Per FEFCO 0711 la larghezza deve essere almeno il 55% della profondità.');
+    if (L < 0.55 * P) throw new Error('Per FEFCO 0711 la lunghezza base (L) deve essere almeno il 55% della profondità base (P).');
     const G = opt.glue;
     const s = Math.max(opt.slot, t);
-    const a = L + t, b = P + t;
-    const Hb = H + t;
-    const T = P / 2 + t / 2;
-    const Fs = P / 2 + t / 2;
-    const Fb = Math.min(r2(0.64 * P + t), r2(a * 0.68));
+    const a = L + t, b = P + t, bEnd = P + t / 2;
+    const Hb = H + 2 * t;
+    const topOuter = r2(P / 2);
+    const topInner = r2(Math.min(P / 2, L / 2));
+    const stepTop = [0, t / 2, 0, t / 2];
+    const T = Math.max(topOuter, topInner - t / 2);
+    const yTopCr = [0, 1, 2, 3].map((i) => r2(T + stepTop[i]));
+    const flTop = [topOuter, topInner, topOuter, topInner];
+
+    const Fs = r2(Math.min(P / 2, L / 2));
+    const Fb = Math.min(r2(0.64 * P), r2(a * 0.68));
     const d45 = Math.min(r2(Fs * 0.85), r2(a * 0.36));
     const hook = Math.min(9, a * 0.05);
     const k = Math.min(8, G / 2);
 
-    const e = [G, G + a, G + a + b, G + 2 * a + b, G + 2 * a + 2 * b];
-    const Yb = T + Hb;
+    const e = [G, G + a, G + a + b, G + 2 * a + b, G + 2 * a + b + bEnd];
+    const Yb = r2(T + Hb);
     const xa = (i) => e[i] + (i > 0 ? s / 2 : 0);
     const xb = (i) => e[i + 1] - (i < 3 ? s / 2 : 0);
 
     const paths = [];
     const cr = (x1, y1, x2, y2) => paths.push({ layer: 'crease', pts: [[r2(x1), r2(y1)], [r2(x2), r2(y2)]], closed: false });
 
-    const pts = [];
-    // Alette superiori tipo 0201
+    const pts = [[G, yTopCr[0]]];
     for (let i = 0; i < 4; i++) {
-      pts.push([xa(i), T], [xa(i), 0], [xb(i), 0], [xb(i), T]);
-      cr(xa(i), T, xb(i), T);
+      pts.push([xa(i), yTopCr[i] - flTop[i]], [xb(i), yTopCr[i] - flTop[i]]);
+      cr(xa(i), yTopCr[i], xb(i), yTopCr[i]);
+      if (i < 3) {
+        const ySlot = Math.max(yTopCr[i], yTopCr[i + 1]);
+        pts.push([xb(i), ySlot], [xa(i + 1), ySlot]);
+      } else {
+        pts.push([xb(3), yTopCr[3]]);
+      }
     }
     pts.push([e[4], Yb]);
 
@@ -461,11 +532,10 @@ li .btns { flex-wrap:wrap; }
     const longBottom = (x1, x2) => {
       const xm = (x1 + x2) / 2;
       cr(x1, Yb, x2, Yb);
-      // cordonatura diagonale a 45° sul triangolo di incollaggio (lato destro dell'aletta)
       cr(x2, Yb, x2 - d45, Yb + d45);
       return [
         [x2, Yb], [x2 - 2, Yb + d45], [x2 - d45, Yb + d45],
-        [xm - 2, Yb + Fs - 2], [xm + hook, Yb + Fb],
+        [xm - 2, Yb + P / 2 - 2], [xm + hook, Yb + Fb],
         [x1 + 3, Yb + Fb], [x1, Yb],
       ];
     };
@@ -475,10 +545,11 @@ li .btns { flex-wrap:wrap; }
     pts.push(...shortBottom(xa(1), xb(1)));
     pts.push(...longBottom(xa(0), xb(0)));
 
-    pts.push([G, Yb], [k, Yb], [0, Yb - k], [0, T + k], [k, T]);
+    pts.push([G, Yb], [k, Yb], [0, Yb - k], [0, yTopCr[0] + k], [k, yTopCr[0]]);
 
     paths.unshift({ layer: 'cut', pts: simplify(pts), closed: true });
-    for (const x of [e[0], e[1], e[2], e[3]]) cr(x, T, x, Yb);
+    cr(e[0], yTopCr[0], e[0], Yb);
+    for (let i = 1; i <= 3; i++) cr(e[i], Math.max(yTopCr[i - 1], yTopCr[i]), e[i], Yb);
     return normalize(paths);
   }
 
@@ -488,8 +559,8 @@ li .btns { flex-wrap:wrap; }
     const BL = L + t, BP = P + t;
     const W1 = H + t;                         // pareti interne (sinistra/destra)
     const W2 = H + 2 * t;                     // pareti esterne (sopra/sotto, avvolgono quelle interne)
-    const Fx = L / 2;                         // falde sin/dx che si incontrano al centro
-    const Fy = P / 2 + t / 2;                 // falde sup/inf che si incontrano al centro
+    const Fx = r2(L / 2);                     // falde sin/dx che si incontrano al centro
+    const Fy = r2(P / 2);                     // falde sup/inf che si incontrano al centro senza sormonto
     const ins = t;
     const k = Math.min(6, Fx * 0.25, Fy * 0.25);
 
@@ -514,21 +585,21 @@ li .btns { flex-wrap:wrap; }
     if (H < 3 * t) throw new Error('Altezza troppo bassa rispetto allo spessore per la doppia parete FEFCO 0427.');
     const BL = L + 4 * t;                     // fondo tra le pareti esterne (2t per doppia parete su ogni lato)
     const BP = P + 2 * t;
-    const Hw = H + t;                         // altezza pareti principali
+    const Hside = H + t;                      // pareti laterali esterne e parete anteriore
+    const Hback = H + 2 * t;                  // parete posteriore (compensa il ponte superiore del fianco)
     const wRoll = 2 * t + 0.5;                // ponte superiore doppia parete
     const Hin = Math.max(H - t, 6);           // parete interna ripiegata
     const hFoot = t + 1.5;                    // sporgenza piedini di bloccaggio
     const sw = t + 0.5;                       // larghezza fessure sul fondo
     const gLock = 2 * t + 1.5;                // tasca anteriore per le orecchie del coperchio
     const g = Math.max(t, 1.5);               // scarico alette angolari
-    const Lear = Math.max(8, Math.min(Hw, (BP - gLock) / 2 - g - 2));
-    const LP = P + 2 * t;                     // profondità coperchio
+    const Lear = Math.max(8, Math.min(Hside, (BP - gLock) / 2 - g - 2));
+    const LP = P + t;                         // profondità coperchio (il risvolto scende dietro la parete anteriore)
     const Htuck = Math.max(H - t, 8);         // risvolto frontale coperchio
     const gWing = Math.max(2 * t, 2);         // intaglio tra coperchio e orecchie di chiusura
     const Wwing = Math.max(10, Math.min(P * 0.42, 45));
     const k = Math.min(5, Lear * 0.3, Wwing * 0.3);
 
-    // Posizioni Y delle fessure/piedini lungo il fondo [0 .. BP - gLock]
     const usableP = BP - gLock - t;
     const tabLen = usableP >= 110 ? Math.min(26, usableP * 0.22) : Math.min(34, usableP * 0.45);
     const slots = usableP >= 110
@@ -539,7 +610,6 @@ li .btns { flex-wrap:wrap; }
     const paths = [];
     const cr = (x1, y1, x2, y2) => paths.push({ layer: 'crease', pts: [[r2(x1), r2(y1)], [r2(x2), r2(y2)]], closed: false });
 
-    // Cordonature verticali del fondo x=0 e x=BL, interrotte in corrispondenza delle fessure
     const splitCrease = (x) => {
       let yCur = 0;
       for (const [ya, yb] of slots) {
@@ -551,69 +621,58 @@ li .btns { flex-wrap:wrap; }
     splitCrease(0);
     splitCrease(BL);
 
-    // Fessure rettangolari di bloccaggio sul fondo
     for (const [ya, yb] of slots) {
       paths.push({ layer: 'cut', pts: [[0, r2(ya)], [r2(sw), r2(ya)], [r2(sw), r2(yb)], [0, r2(yb)]], closed: true });
       paths.push({ layer: 'cut', pts: [[r2(BL - sw), r2(ya)], [r2(BL), r2(ya)], [r2(BL), r2(yb)], [r2(BL - sw), r2(yb)]], closed: true });
     }
 
-    const yLid = -Hw - LP;
+    const yLid = -Hback - LP;
     const yTip = yLid - Htuck;
     const ixL = 2 * t, ixR = BL - 2 * t;
 
     const pts = [];
-    // 1) Lato superiore: parete posteriore + coperchio + risvolto frontale con 2 orecchie laterali
     pts.push(
-      [0, -Hw], [0, yLid], [ixL, yLid],
+      [0, -Hback], [0, yLid], [ixL, yLid],
       [ixL, yLid - gWing], [ixL - Wwing + k, yLid - gWing], [ixL - Wwing, yLid - gWing - k],
       [ixL - Wwing, yTip + k], [ixL - Wwing + k, yTip], [ixL, yTip],
       [ixR, yTip],
       [ixR + Wwing - k, yTip], [ixR + Wwing, yTip + k],
       [ixR + Wwing, yLid - gWing - k], [ixR + Wwing - k, yLid - gWing], [ixR, yLid - gWing],
-      [ixR, yLid], [BL, yLid], [BL, -Hw]
+      [ixR, yLid], [BL, yLid], [BL, -Hback]
     );
-    // Aletta angolare posteriore destra
-    pts.push([BL + Lear - k, -Hw], [BL + Lear, -Hw + k], [BL + Lear, -g - k], [BL + Lear - k, -g], [BL, -g], [BL, 0]);
+    pts.push([BL + Lear - k, -Hback], [BL + Lear, -Hback + k], [BL + Lear, -g - k], [BL + Lear - k, -g], [BL, -g], [BL, 0]);
 
-    // 2) Doppia parete destra (dall'alto verso il basso lungo il bordo esterno con i piedini)
-    const xR1 = BL + Hw, xR2 = xR1 + wRoll, xR3 = xR2 + Hin;
+    const xR1 = BL + Hside, xR2 = xR1 + wRoll, xR3 = xR2 + Hin;
     pts.push([xR2, 0], [xR2, t], [xR3, t]);
     for (const [ya, yb] of slots) {
       pts.push([xR3, ya + 0.5], [xR3 + hFoot, ya + 1], [xR3 + hFoot, yb - 1], [xR3, yb - 0.5]);
     }
     pts.push([xR3, BP - gLock], [xR2, BP - gLock], [xR2, BP], [BL, BP]);
 
-    // 3) Parete anteriore + alette angolari anteriori (destra e sinistra)
     pts.push(
-      [BL, BP + g], [BL + Lear - k, BP + g], [BL + Lear, BP + g + k], [BL + Lear, BP + Hw - k], [BL + Lear - k, BP + Hw],
-      [BL, BP + Hw], [0, BP + Hw],
-      [-Lear + k, BP + Hw], [-Lear, BP + Hw - k], [-Lear, BP + g + k], [-Lear + k, BP + g], [0, BP + g], [0, BP]
+      [BL, BP + g], [BL + Lear - k, BP + g], [BL + Lear, BP + g + k], [BL + Lear, BP + Hside - k], [BL + Lear - k, BP + Hside],
+      [BL, BP + Hside], [0, BP + Hside],
+      [-Lear + k, BP + Hside], [-Lear, BP + Hside - k], [-Lear, BP + g + k], [-Lear + k, BP + g], [0, BP + g], [0, BP]
     );
 
-    // 4) Doppia parete sinistra (dal basso verso l'alto)
-    const xL1 = -Hw, xL2 = xL1 - wRoll, xL3 = xL2 - Hin;
+    const xL1 = -Hside, xL2 = xL1 - wRoll, xL3 = xL2 - Hin;
     pts.push([xL2, BP], [xL2, BP - gLock], [xL3, BP - gLock]);
     for (const [ya, yb] of [...slots].reverse()) {
       pts.push([xL3, yb - 0.5], [xL3 - hFoot, yb - 1], [xL3 - hFoot, ya + 1], [xL3, ya + 0.5]);
     }
     pts.push([xL3, t], [xL2, t], [xL2, 0], [0, 0]);
 
-    // Aletta angolare posteriore sinistra
-    pts.push([0, -g], [-Lear + k, -g], [-Lear, -g - k], [-Lear, -Hw + k], [-Lear + k, -Hw]);
+    pts.push([0, -g], [-Lear + k, -g], [-Lear, -g - k], [-Lear, -Hback + k], [-Lear + k, -Hback]);
 
     paths.unshift({ layer: 'cut', pts: simplify(pts), closed: true });
 
-    // Cordonature orizzontali e verticali
     cr(0, 0, BL, 0);
     cr(0, BP, BL, BP);
-    cr(0, -Hw, BL, -Hw);
+    cr(0, -Hback, BL, -Hback);
     cr(ixL, yLid, ixR, yLid);
-    // Orecchie del coperchio
     cr(ixL, yTip, ixL, yLid - gWing);
     cr(ixR, yTip, ixR, yLid - gWing);
-    // Cerniere alette angolari
-    for (const x of [0, BL]) { cr(x, -Hw, x, -g); cr(x, BP + g, x, BP + Hw); }
-    // Doppie cordonature pareti laterali
+    for (const x of [0, BL]) { cr(x, -Hback, x, -g); cr(x, BP + g, x, BP + Hside); }
     cr(xR1, 0, xR1, BP); cr(xR2, t, xR2, BP - gLock);
     cr(xL1, 0, xL1, BP); cr(xL2, t, xL2, BP - gLock);
 
@@ -642,19 +701,17 @@ li .btns { flex-wrap:wrap; }
     const paths = [{ layer: 'cut', pts, closed: true }];
     const cr = (x1, y1, x2, y2) => paths.push({ layer: 'crease', pts: [[x1, y1], [x2, y2]], closed: false });
     if (hinged) {
-      // coperchio attaccato alla parete posteriore + risvolto frontale
-      const LP = BP + t;                          // profondità coperchio
-      const Hl = Math.min(opt.lidHeight, Hh);     // altezza risvolto
+      const LP = BP + t;                          // coperchio esterno alla parete anteriore
+      const Hl = Math.min(opt.lidHeight, Hh);
       const c = Math.min(5, Hl / 2), ins = Math.max(t, 1);
       const y1 = -Hh - LP, y2 = y1 - Hl;
       pts.splice(1, 0,
         [0, y1], [ins, y1], [ins, y2 + c], [ins + c, y2],
         [BL - ins - c, y2], [BL - ins, y2 + c], [BL - ins, y1], [BL, y1]);
-      cr(0, -Hh, BL, -Hh);                        // cerniera coperchio
-      cr(ins, y1, BL - ins, y1);                  // piega risvolto
+      cr(0, -Hh, BL, -Hh);
+      cr(ins, y1, BL - ins, y1);
     }
     cr(0, 0, BL, 0); cr(0, BP, BL, BP); cr(0, 0, 0, BP); cr(BL, 0, BL, BP);
-    // cerniere linguette
     for (const x of [0, BL]) { cr(x, -Hh, x, -g); cr(x, BP + g, x, BP + Hh); }
     return normalize(paths);
   }
@@ -690,8 +747,8 @@ li .btns { flex-wrap:wrap; }
     const WL = inner.L - 2 * c;
     const WP = inner.P - 2 * c;
     const Hd = inner.H - c;
-    const sw = t + 0.3;                           // larghezza intagli d'incastro
-    const sd = Hd / 2 + 0.5;                      // profondità intagli (metà altezza)
+    const sw = t + 0.3;
+    const sd = Hd / 2 + 0.5;
     if (WL / nL <= sw + 4 || WP / nP <= sw + 4) {
       throw new Error('Troppe celle rispetto alle dimensioni e allo spessore.');
     }
@@ -717,12 +774,25 @@ li .btns { flex-wrap:wrap; }
 
     const paths = [];
     const gap = 8;
-    // (nP - 1) pettini lunghi WL (con nL - 1 intagli ciascuno)
     for (let j = 0; j < nP - 1; j++) paths.push(strip(WL, nL, 0, j * (Hd + gap)));
-    // (nL - 1) pettini corti WP affiancati a destra (con nP - 1 intagli ciascuno)
     const xCol2 = WL + 12;
     for (let i = 0; i < nL - 1; i++) paths.push(strip(WP, nP, xCol2, i * (Hd + gap)));
     return normalize(paths);
+  }
+
+  /* ---------- Metadati di riepilogo quote per l'interfaccia ---------- */
+  function summaryMeta(type, inner, t, opt) {
+    if (['0201', '0202', '0203', '0204', 'hsc'].includes(type)) {
+      const halfP = r2(P_half(type, inner, opt));
+      const halfIn = type === '0204' ? r2(inner.L / 2) : r2(Math.min(inner.P / 2, inner.L / 2));
+      return { flapL: halfP, flapP: halfIn, bodyH: r2(inner.H + (type === 'hsc' ? t : 2 * t)) };
+    }
+    return null;
+  }
+  function P_half(type, inner, opt) {
+    if (type === '0203') return inner.P;
+    if (type === '0202') return Math.min(inner.P, (inner.P + Math.min(opt.overlap, inner.P)) / 2);
+    return inner.P / 2;
   }
 
   /* ---------- API ---------- */
@@ -743,12 +813,13 @@ li .btns { flex-wrap:wrap; }
       } else if (type === '0401') {
         inner = { L: params.L - 2 * t, P: params.P - 2 * t, H: params.H - 3 * t };
       } else if (type === '0427') {
-        inner = { L: params.L - 4 * t, P: params.P - 2 * t, H: params.H - 2 * t };
+        inner = { L: params.L - 4 * t, P: params.P - 2 * t, H: params.H - 3 * t };
       } else if (type === '0901' || type === '0933') {
         inner = { L: params.L, P: params.P, H: params.H };
       } else {
-        const bottoms = type === 'sleeve' ? 0 : type === 'hsc' ? 1 : 2;
-        inner = { L: params.L - 2 * t, P: params.P - 2 * t, H: params.H - bottoms * t };
+        // 0201..0204, 0211, 0215, 0711 hanno 2 spessori per lato in pianta e 4 spessori alette in altezza (2 per hsc, 0 per sleeve)
+        const hLayers = type === 'sleeve' ? 0 : type === 'hsc' ? 2 : 4;
+        inner = { L: params.L - 2 * t, P: params.P - 2 * t, H: params.H - hLayers * t };
       }
     }
     if (inner.L <= 0 || inner.P <= 0 || (type !== '0901' && inner.H <= 0)) {
@@ -769,7 +840,7 @@ li .btns { flex-wrap:wrap; }
     else paths = slotted(inner, t, opt, type);
 
     const b = bounds(paths);
-    return { paths, width: r2(b.w), height: r2(b.h), inner };
+    return { paths, width: r2(b.w), height: r2(b.h), inner, meta: summaryMeta(type, inner, t, opt) };
   }
 
   const api = { build, bounds, translate, normalize };
@@ -896,21 +967,21 @@ li .btns { flex-wrap:wrap; }
     '0933': 'FEFCO 0933 (alveare)',
   };
   const HINTS = {
-    '0201': 'Americana standard: le alette esterne sui lati lunghi si incontrano a metà.',
-    '0202': 'Le alette esterne sui lati lunghi si sovrappongono al centro (regola «Sovrapposizione» nei parametri avanzati).',
-    '0203': 'Alette sui lati lunghi a tutta larghezza (sovrapposte), alette sui lati corti a metà.',
+    '0201': 'Americana standard: le alette esterne sui lati L si incontrano a metà del lato P (altezza aletta = P/2).',
+    '0202': 'Le alette esterne sui lati L si sovrappongono al centro (regola «Sovrapposizione» nei parametri avanzati).',
+    '0203': 'Alette sui lati lunghi L a tutta larghezza P (sovrapposte), alette sui lati corti P a metà.',
     '0204': 'Sia le alette esterne sia quelle interne arrivano a incontrarsi al centro senza fessure.',
     hsc: 'Mezza scatola americana: alette solo sopra, il fondo resta aperto.',
     '0211': 'Astuccio incollato sul fianco con coperchio e fondo a linguetta infilabile e invito per il pollice.',
     '0215': 'Astuccio con coperchio a linguetta sopra e fondo a coda di rondine (1-2-3 senza colla sul fondo).',
     '0427': 'Scatola a libro automontante senza colla: doppie pareti laterali con piedini a incastro e coperchio con orecchie.',
     '0401': 'Cartella a croce avvolgente per libri, cornici o lastre: piega prima i lati corti e poi quelli lunghi.',
-    tray: 'Vassoio aperto: base + 4 pareti, le linguette si incollano all\'interno degli angoli.',
+    tray: 'Vassoio aperto: base L×P + 4 pareti alte H, le linguette si incollano all\'interno degli angoli.',
     hinge: 'Un solo pezzo: il coperchio è attaccato alla parete posteriore, il risvolto copre la parete frontale.',
     lid: null,
-    sleeve: 'Fascia chiusa a 4 pannelli con aletta di incollaggio; altezza = lunghezza del manicotto.',
+    sleeve: 'Fascia chiusa a 4 pannelli (L, P, L, P) con aletta di incollaggio; H = altezza verticale del manicotto.',
     '0711': 'Scatola a fondo automatico (crash-lock): incolla i due triangoli a 45° sulle alette corte adiacenti.',
-    '0901': 'Falda piana interna: inserisci larghezza e profondità interne della scatola (il gioco riduce il bordo).',
+    '0901': 'Falda piana interna: inserisci lunghezza L e larghezza P interne della scatola (il gioco riduce il bordo).',
     '0933': 'Divisori a pettine incrociati: genera tutti i pezzi già pronti da tagliare e incastrare nella scatola.',
   };
   const STORE = 'scatole-plotter-v1';
@@ -941,28 +1012,61 @@ li .btns { flex-wrap:wrap; }
     const reqPos = p.type === '0901' ? ['L', 'P', 't'] : ['L', 'P', 'H', 't'];
     for (const k of ['L', 'P', 't', 'glue', 'slot', 'tab', 'clearance', 'lidHeight', 'overlap'])
       if (!isFinite(p[k]) || p[k] < 0) return 'Controlla i valori inseriti.';
-    if (p.type !== '0901' && (!isFinite(p.H) || p.H <= 0)) return 'L\'altezza deve essere maggiore di zero.';
-    for (const k of reqPos) if (p[k] <= 0) return 'Larghezza, profondità e spessore devono essere maggiori di zero.';
+    if (p.type !== '0901' && (!isFinite(p.H) || p.H <= 0)) return 'L\'altezza H deve essere maggiore di zero.';
+    for (const k of reqPos) if (p[k] <= 0) return 'Lunghezza L, larghezza P e spessore devono essere maggiori di zero.';
     if (p.type === '0933' && (!isFinite(p.cellsL) || !isFinite(p.cellsP) || p.cellsL < 2 || p.cellsP < 2)) {
       return 'Inserisci almeno 2 celle per lato.';
     }
     return '';
   }
 
+  function dimOverlay(result, padL, padT, fs) {
+    if (!$('showDims').checked) return '';
+    const W = result.width;
+    const sw = Math.max(0.8, fs * 0.08);
+    let out = `<g stroke="#6b6257" fill="#4a433b" font-size="${fs}" font-family="system-ui,sans-serif" text-anchor="middle">`;
+    const yTop = fs * 1.35;
+    out += `<line x1="${padL}" y1="${yTop}" x2="${padL + W}" y2="${yTop}" stroke-width="${sw}"/>`;
+    out += `<line x1="${padL}" y1="${yTop - fs * 0.25}" x2="${padL}" y2="${yTop + fs * 0.25}" stroke-width="${sw}"/>`;
+    out += `<line x1="${padL + W}" y1="${yTop - fs * 0.25}" x2="${padL + W}" y2="${yTop + fs * 0.25}" stroke-width="${sw}"/>`;
+    out += `<text x="${padL + W / 2}" y="${fs * 1.02}" stroke="none">${fmt(W)} mm</text>`;
+
+    if (result.meta && result.params) {
+      const p = result.params, inn = result.inner, t = p.t;
+      const a = inn.L + t, b = inn.P + t, G = p.glue;
+      const T = Math.max(result.meta.flapL, result.meta.flapP - t / 2, 0);
+      const yMid = padT + T + result.meta.bodyH / 2;
+      const fsIn = fs * 0.85;
+      out += `<g stroke="none" fill="#5e554b" font-size="${fsIn}">`;
+      if (a > fsIn * 5) out += `<text x="${padL + G + a / 2}" y="${yMid}">L: ${fmt(inn.L)} · H: ${fmt(inn.H)}</text>`;
+      if (b > fsIn * 3.2) out += `<text x="${padL + G + a + b / 2}" y="${yMid}">P: ${fmt(inn.P)}</text>`;
+      if (result.meta.flapL >= fsIn * 1.1 && a > fsIn * 4.5) {
+        out += `<text x="${padL + G + a / 2}" y="${padT + T - result.meta.flapL / 2 + fsIn * 0.35}">aletta ${fmt(result.meta.flapL)} mm</text>`;
+      }
+      out += `</g>`;
+    }
+    out += `</g>`;
+    return out;
+  }
+
   function svg(result) {
-    const pad = 10, w = result.width + 2 * pad, h = result.height + 2 * pad;
-    const d = (p) => 'M' + p.pts.map(([x, y]) => `${x + pad} ${y + pad}`).join(' L') + (p.closed ? ' Z' : '');
+    const showD = $('showDims').checked;
+    const fs = Math.max(10, Math.min(20, Math.max(result.width, result.height) * 0.02));
+    const padL = showD ? 16 : 10, padT = showD ? Math.round(fs * 2.0) : 10, padB = 12;
+    const w = result.width + 2 * padL, h = result.height + padT + padB;
+    const d = (p) => 'M' + p.pts.map(([x, y]) => `${x + padL} ${y + padT}`).join(' L') + (p.closed ? ' Z' : '');
     const draw = (layer, attrs) => result.paths.filter((p) => p.layer === layer)
       .map((p) => `<path d="${d(p)}" ${attrs}/>`).join('');
     return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linejoin="round">
       ${draw('crease', 'stroke="#13e" stroke-width="1.2" vector-effect="non-scaling-stroke"')}
-      ${draw('cut', 'stroke="#e11" stroke-width="1.6" vector-effect="non-scaling-stroke"')}</svg>`;
+      ${draw('cut', 'stroke="#e11" stroke-width="1.6" vector-effect="non-scaling-stroke"')}
+      ${dimOverlay(result, padL, padT, fs)}</svg>`;
   }
 
   function dimsText(p) {
     if (p.type === '0901') return `${fmt(p.L)}×${fmt(p.P)} mm`;
-    if (p.type === '0933') return `${fmt(p.L)}×${fmt(p.H)}×${fmt(p.P)} mm (${p.cellsL}×${p.cellsP})`;
-    return `${fmt(p.L)}×${fmt(p.H)}×${fmt(p.P)} mm`;
+    if (p.type === '0933') return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm (${p.cellsL}×${p.cellsP})`;
+    return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm`;
   }
 
   function update() {
@@ -975,6 +1079,7 @@ li .btns { flex-wrap:wrap; }
     const hasLidH = ['lid', 'hinge', '0211', '0215'].includes(p.type);
     const hasClear = ['lid', '0901', '0933'].includes(p.type);
     const hasTab = ['tray', 'lid', 'hinge'].includes(p.type);
+    const preferLgeP = ['0201', '0202', '0203', 'hsc', '0211', '0215', '0711'].includes(p.type);
 
     $('wrapH').style.visibility = p.type === '0901' ? 'hidden' : 'visible';
     $('dimModeRow').style.display = p.type === '0901' || p.type === '0933' ? 'none' : '';
@@ -988,17 +1093,27 @@ li .btns { flex-wrap:wrap; }
     $('wrapClear').style.display = hasClear ? '' : 'none';
     $('tabOpt').style.display = hasTab ? '' : 'none';
 
+    if (!err && preferLgeP && p.P > p.L) {
+      $('swapBanner').style.display = '';
+      $('swapText').textContent = `Hai inserito Larghezza P (${fmt(p.P)} mm) maggiore di Lunghezza L (${fmt(p.L)} mm): nello standard FEFCO il lato lungo della base va in L così le alette esterne sono alte solo ${fmt(p.L / 2)} mm invece di ${fmt(p.P / 2)} mm.`;
+    } else {
+      $('swapBanner').style.display = 'none';
+    }
+
     $('dimHint').textContent = p.type === 'lid'
       ? (p.dimMode === 'inner'
-        ? 'Misure interne del fondo. Il coperchio viene calcolato per chiudersi sopra il fondo.'
-        : 'Larghezza e profondità esterne del coperchio chiuso; altezza = altezza interna del fondo.')
+        ? 'Misure interne del fondo (L×P×H). Il coperchio viene calcolato per chiudersi sopra il fondo.'
+        : 'Lunghezza L e larghezza P esterne del coperchio chiuso; H = altezza interna del fondo.')
       : HINTS[p.type];
 
     if (err) { current = null; return; }
     try {
       current = { ...Geometry.build(p), params: p };
       const area = (current.width * current.height) / 1e6;
-      let extra = `<span>Misure interne: <b>${fmt(current.inner.L)}×${fmt(current.inner.H)}×${fmt(current.inner.P)} mm</b></span>`;
+      let extra = `<span>Interno (L×P×H): <b>${fmt(current.inner.L)}×${fmt(current.inner.P)}×${fmt(current.inner.H)} mm</b></span>`;
+      if (current.meta && current.meta.flapL > 0) {
+        extra += `<span>Altezza alette (su L): <b>${fmt(current.meta.flapL)} mm</b></span>`;
+      }
       if (p.type === '0901') {
         extra = `<span>Falda tagliata: <b>${fmt(current.width)}×${fmt(current.height)} mm</b></span>`;
       } else if (p.type === '0933') {
@@ -1015,10 +1130,17 @@ li .btns { flex-wrap:wrap; }
     }
   }
 
+  $('btnSwapLP').onclick = () => {
+    const tmp = $('L').value;
+    $('L').value = $('P').value;
+    $('P').value = tmp;
+    update();
+  };
+
   function fileBase() {
     const p = current.params;
     const n = ($('name').value.trim() || 'scatola').replace(/[^\w\-]+/g, '_');
-    const dims = p.type === '0901' ? `${p.L}x${p.P}` : `${p.L}x${p.H}x${p.P}`;
+    const dims = p.type === '0901' ? `${p.L}x${p.P}` : `${p.L}x${p.P}x${p.H}`;
     return `${n}_${p.type}_${dims}_${p.t}mm`;
   }
 
@@ -1047,7 +1169,7 @@ li .btns { flex-wrap:wrap; }
     if (!current) return;
     const p = current.params;
     const label = $('label').checked
-      ? `${$('name').value || 'Scatola'} - ${TYPE_NAMES[p.type]} ${dimsText(p)} - cartone ${p.t} mm` : null;
+      ? `${$('name').value || 'Scatola'} - ${TYPE_NAMES[p.type]} LxPxH ${dimsText(p)} - cartone ${p.t} mm` : null;
     download(Export.toPDF(current, { margin: 10, label, title: fileBase() }), fileBase() + '.pdf', 'application/pdf');
   };
   $('btnDxf').onclick = () => {
@@ -1065,7 +1187,7 @@ li .btns { flex-wrap:wrap; }
   tPreset.value = '3';
 
   /* --- lista salvata --- */
-  const FIELDS = ['name', 'type', 'L', 'H', 'P', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'cutLayer', 'creaseLayer'];
+  const FIELDS = ['name', 'type', 'L', 'P', 'H', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'cutLayer', 'creaseLayer'];
   let mem = [];
   let persistent = true;
   try { localStorage.setItem(STORE + '-test', '1'); localStorage.removeItem(STORE + '-test'); } catch (e) { persistent = false; }
@@ -1088,7 +1210,7 @@ li .btns { flex-wrap:wrap; }
     return it;
   };
   const labelOf = (it) => {
-    const dims = it.type === '0901' ? `${it.L}×${it.P}` : `${it.L}×${it.H}×${it.P}`;
+    const dims = it.type === '0901' ? `${it.L}×${it.P}` : `${it.L}×${it.P}×${it.H}`;
     const grid = it.type === '0933' ? ` (${it.cellsL || 3}×${it.cellsP || 2})` : '';
     const ext = it.dimMode === 'outer' && it.type !== '0901' && it.type !== '0933' ? ' (est.)' : '';
     return `${TYPE_NAMES[it.type] || it.type} ${dims}${grid} – ${it.t} mm${ext}`;

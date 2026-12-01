@@ -54,15 +54,32 @@
         <label><input type="radio" name="dimMode" value="outer"> Misure esterne</label>
       </div>
 
+      <div class="dim-guide" aria-hidden="true">
+        <svg viewBox="0 0 116 64" width="104" height="58">
+          <polygon points="16,22 66,12 100,24 50,34" fill="#f5ead8" stroke="#7a7266" stroke-width="1.2"/>
+          <polygon points="16,22 50,34 50,56 16,44" fill="#eadbc3" stroke="#7a7266" stroke-width="1.2"/>
+          <polygon points="50,34 100,24 100,46 50,56" fill="#dfd0b6" stroke="#7a7266" stroke-width="1.2"/>
+          <text x="28" y="57" font-size="10" font-weight="700" fill="#b8742a">P</text>
+          <text x="76" y="57" font-size="10" font-weight="700" fill="#b8742a">L</text>
+          <text x="104" y="38" font-size="10" font-weight="700" fill="#2b2620">H</text>
+        </svg>
+        <span>Ordine standard <b>FEFCO (L × P × H)</b>:<br><b>L × P</b> = pianta/bocca della scatola · <b>H</b> = altezza verticale</span>
+      </div>
+
       <div class="row3">
-        <label>Larghezza (mm)<input id="L" type="number" min="1" step="0.5" value="300"></label>
-        <label id="wrapH">Altezza (mm)<input id="H" type="number" min="1" step="0.5" value="200"></label>
-        <label>Profondità (mm)<input id="P" type="number" min="1" step="0.5" value="150"></label>
+        <label>Lunghezza L (mm)<input id="L" type="number" min="1" step="0.5" value="300"></label>
+        <label>Larghezza P (mm)<input id="P" type="number" min="1" step="0.5" value="150"></label>
+        <label id="wrapH">Altezza H (mm)<input id="H" type="number" min="1" step="0.5" value="200"></label>
+      </div>
+
+      <div id="swapBanner" class="warn-box" style="display:none">
+        <span id="swapText"></span>
+        <button type="button" id="btnSwapLP">⇄ Scambia L e P</button>
       </div>
 
       <div class="row2" id="gridOpts" style="display:none">
-        <label>Celle in larghezza<input id="cellsL" type="number" min="2" max="20" step="1" value="3"></label>
-        <label>Celle in profondità<input id="cellsP" type="number" min="2" max="20" step="1" value="2"></label>
+        <label>Celle in lunghezza L<input id="cellsL" type="number" min="2" max="20" step="1" value="3"></label>
+        <label>Celle in larghezza P<input id="cellsP" type="number" min="2" max="20" step="1" value="2"></label>
       </div>
 
       <p class="hint" id="dimHint"></p>
@@ -112,6 +129,7 @@
       <div class="legend">
         <span><i class="l cut"></i> Taglio</span>
         <span><i class="l crease"></i> Cordonatura</span>
+        <label class="chk" style="margin-left:auto"><input id="showDims" type="checkbox" checked> Quote a video (non esportate)</label>
       </div>
     </section>
 
