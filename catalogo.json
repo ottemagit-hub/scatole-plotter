@@ -1,5 +1,23 @@
 [
   {
+    "id": "mwwfvsxk3o7l",
+    "dimMode": "inner",
+    "innerMeet": true,
+    "name": "Scatola per diametro 34 cm",
+    "type": "0201",
+    "L": "350",
+    "P": "350",
+    "H": "150",
+    "t": "7",
+    "glue": "50",
+    "slot": "",
+    "lidHeight": "30",
+    "clearance": "0.5",
+    "tab": "25",
+    "cutLayer": "TAGLIO",
+    "creaseLayer": "CORDONATURA"
+  },
+  {
     "id": "mwwfwoygsqst",
     "dimMode": "inner",
     "innerMeet": true,
