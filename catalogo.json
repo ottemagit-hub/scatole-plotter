@@ -1,5 +1,26 @@
 [
   {
+    "id": "mx8yw0fn80lu",
+    "dimMode": "inner",
+    "innerMeet": false,
+    "name": "per totem",
+    "type": "hinge",
+    "L": "1810",
+    "P": "810",
+    "H": "80",
+    "t": "7",
+    "glue": "30",
+    "slot": "",
+    "lidHeight": "30",
+    "clearance": "0.5",
+    "tab": "25",
+    "overlap": "30",
+    "cellsL": "3",
+    "cellsP": "2",
+    "cutLayer": "TAGLIO",
+    "creaseLayer": "CORDONATURA"
+  },
+  {
     "id": "mx8z0vaanv1s",
     "dimMode": "inner",
     "innerMeet": false,
