@@ -1,26 +1,5 @@
 [
   {
-    "id": "mx4yrieiqyhf",
-    "dimMode": "inner",
-    "innerMeet": false,
-    "name": "Scatola per A4",
-    "type": "0201",
-    "L": "320",
-    "P": "150",
-    "H": "220",
-    "t": "7",
-    "glue": "30",
-    "slot": "",
-    "lidHeight": "30",
-    "clearance": "0.5",
-    "tab": "25",
-    "overlap": "30",
-    "cellsL": "3",
-    "cellsP": "2",
-    "cutLayer": "TAGLIO",
-    "creaseLayer": "CORDONATURA"
-  },
-  {
     "id": "mwwfvsxk3o7l",
     "dimMode": "inner",
     "innerMeet": true,
