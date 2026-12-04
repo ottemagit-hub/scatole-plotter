@@ -323,8 +323,8 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
         <div id="adminLocked">
           <button type="button" id="btnShowAdmin" class="mini" style="width:100%">🔒 Gestisci catalogo online (proprietario)</button>
           <div id="adminForm" style="display:none; margin-top:8px">
-            <p class="hint" style="margin-bottom:6px">Inserisci un token GitHub (<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">crealo qui</a> con permesso <b>Contents: Read and write</b> solo sul repo <code>scatole-plotter</code>). Resta salvato solo nel tuo browser.</p>
-            <input id="ghTokenInput" type="password" placeholder="github_pat_..." autocomplete="off">
+            <p class="hint" style="margin-bottom:6px">Inserisci un token GitHub (<a href="https://github.com/settings/tokens/new?scopes=public_repo&description=scatole-plotter" target="_blank" rel="noopener">crealo con 1 clic qui</a>: la spunta <code>public_repo</code> è già attiva, premi solo <b>Generate token</b> in fondo). Resta salvato solo nel tuo browser.</p>
+            <input id="ghTokenInput" type="password" placeholder="ghp_... oppure github_pat_..." autocomplete="off">
             <div class="actions" style="margin-top:6px">
               <button type="button" id="btnAdminLogin" class="mini primary">Verifica e attiva</button>
               <button type="button" id="btnAdminCancel" class="mini">Annulla</button>
@@ -1716,7 +1716,11 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
       return true;
     } catch (e) {
       syncing = false;
-      setAdminMsg('Errore pubblicazione: ' + e.message, true);
+      const raw = e && e.message ? e.message : String(e);
+      const msg = raw.includes('Resource not accessible by personal access token')
+        ? 'Al token manca il permesso di scrittura: su GitHub imposta «Only select repositories → scatole-plotter» e sotto Repository permissions → «Contents: Read and write» (oppure crea un token classico con «public_repo»).'
+        : raw;
+      setAdminMsg('Errore pubblicazione: ' + msg, true);
       return false;
     }
   }

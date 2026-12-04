@@ -262,7 +262,11 @@
       return true;
     } catch (e) {
       syncing = false;
-      setAdminMsg('Errore pubblicazione: ' + e.message, true);
+      const raw = e && e.message ? e.message : String(e);
+      const msg = raw.includes('Resource not accessible by personal access token')
+        ? 'Al token manca il permesso di scrittura: su GitHub imposta «Only select repositories → scatole-plotter» e sotto Repository permissions → «Contents: Read and write» (oppure crea un token classico con «public_repo»).'
+        : raw;
+      setAdminMsg('Errore pubblicazione: ' + msg, true);
       return false;
     }
   }
