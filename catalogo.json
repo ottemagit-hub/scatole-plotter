@@ -1,5 +1,23 @@
 [
   {
+    "id": "mwwfx8ehasem",
+    "dimMode": "inner",
+    "innerMeet": true,
+    "name": "Scatola 30x40",
+    "type": "0201",
+    "L": "310",
+    "P": "410",
+    "H": "150",
+    "t": "7",
+    "glue": "50",
+    "slot": "",
+    "lidHeight": "30",
+    "clearance": "0.5",
+    "tab": "25",
+    "cutLayer": "TAGLIO",
+    "creaseLayer": "CORDONATURA"
+  },
+  {
     "id": "mwwfvsxk3o7l",
     "dimMode": "inner",
     "innerMeet": true,
