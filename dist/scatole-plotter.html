@@ -119,6 +119,7 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
             </optgroup>
             <optgroup label="Serie 04 – Fustellate a libro, a croce e vassoi">
               <option value="0427">FEFCO 0427 – Scatola a libro / e-commerce (senza colla)</option>
+              <option value="0473">FEFCO 0473 – Twist-Wrap modulare per libri (biadesivo)</option>
               <option value="0401">FEFCO 0401 – Cartella a croce (libri, quadri, lastre)</option>
               <option value="tray">FEFCO 0458 – Vassoio aperto (con linguette)</option>
               <option value="hinge">FEFCO 0422 – Scatola con coperchio incernierato</option>
@@ -162,7 +163,7 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
         <div class="row3">
           <label>Lunghezza L (mm)<input id="L" type="number" min="1" step="0.5" value="300"></label>
           <label>Larghezza P (mm)<input id="P" type="number" min="1" step="0.5" value="150"></label>
-          <label id="wrapH">Altezza H (mm)<input id="H" type="number" min="1" step="0.5" value="200"></label>
+          <label id="wrapH"><span id="labelH">Altezza H (mm)</span><input id="H" type="number" min="1" step="0.5" value="200"></label>
         </div>
 
         <div id="swapBanner" class="warn-box" style="display:none">
@@ -173,6 +174,35 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
         <div class="row2" id="gridOpts" style="display:none">
           <label>Celle in lunghezza L<input id="cellsL" type="number" min="2" max="20" step="1" value="3"></label>
           <label>Celle in larghezza P<input id="cellsP" type="number" min="2" max="20" step="1" value="2"></label>
+        </div>
+
+        <div id="twistOpts" style="display:none">
+          <label>Formato libro rapido
+            <select id="bookPreset">
+              <option value="custom">Personalizzato</option>
+              <option value="A4">A4 chiuso (210×297 → int. 303×216 mm)</option>
+              <option value="A5">A5 chiuso (148×210 → int. 216×154 mm)</option>
+              <option value="A6">A6 chiuso (105×148 → int. 154×111 mm)</option>
+              <option value="Q210">Quadrato 210×210 (int. 216×216 mm)</option>
+              <option value="Q150">Quadrato 150×150 (int. 156×156 mm)</option>
+            </select>
+          </label>
+          <div class="row2">
+            <label>Dorso min (mm)<input id="hMin" type="number" min="1" step="0.5" value="5"></label>
+            <label>Passo cordonature (mm)<input id="hStep" type="number" min="0" step="0.5" value="5"></label>
+          </div>
+          <div class="row2">
+            <label>Bordo paracolpi (mm)<input id="buffer" type="number" min="0" max="40" step="1" value="15"></label>
+            <label>Fascia biadesivo (mm)<input id="tapeBand" type="number" min="10" max="50" step="1" value="25"></label>
+          </div>
+          <label class="chk" style="margin:0 0 6px; font-size:12.5px">
+            <input id="diagDash" type="checkbox" checked>
+            <span>Tratteggio taglio-cordone su piega diagonale 45°</span>
+          </label>
+          <label class="chk" style="margin:0 0 10px; font-size:12.5px">
+            <input id="tearStrip" type="checkbox">
+            <span>Perforazione strappo apertura sotto biadesivo</span>
+          </label>
         </div>
 
         <p class="hint" id="dimHint"></p>
@@ -920,6 +950,242 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
     return normalize(paths);
   }
 
+  /* ---------- FEFCO 0473: Twist-Wrap modulare per libri (snodo 45°, biadesivo) ---------- */
+  function twistLayout(inner, t, opt) {
+    const L_in = r2(inner.L + t);
+    const W_base = r2(inner.P + t);
+    const clr = Math.max(3.5, r2(2.2 * t));
+    const S = r2(W_base - 2 * clr);
+    if (S < 40) throw new Error('Larghezza P troppo piccola per la Twist-Wrap.');
+
+    const bufReq = Math.max(0, opt.buffer ?? 15);
+    const buf = Math.min(bufReq, Math.max(0, r2(S / 2 - 20)));
+    const W_outer = r2(L_in + 2 * buf);
+    const h = r2(S / 2);
+    const d = Math.max(buf, Math.min(12, r2(S * 0.1)));
+    const tapeBand = Math.max(10, opt.tapeBand ?? 25);
+
+    const hMax = r2(inner.H);
+    const hMinRaw = Math.max(1, opt.hMin ?? 5);
+    const hMin = Math.min(hMinRaw, hMax);
+    const hStep = Math.max(0, opt.hStep ?? 5);
+
+    let Hs = [];
+    if (hStep > 0 && hMin < hMax - 1e-6) {
+      let v = hMin;
+      while (v < hMax - 1e-6) {
+        Hs.push(r2(v));
+        v += hStep;
+      }
+      Hs.push(hMax);
+      if (Hs.length >= 2 && Hs[Hs.length - 1] - Hs[Hs.length - 2] < 2.5) {
+        Hs.splice(Hs.length - 2, 1);
+      }
+    } else {
+      Hs = [hMax];
+    }
+
+    const H_bot_add = r2(3 * t + 0.6);
+    const H_top_add = r2(H_bot_add + t);
+    const H_in = (v) => r2(v + t);
+    const H_bot = (v) => r2(v + H_bot_add);
+    const H_top = (v) => r2(v + H_top_add);
+
+    const H_in_min = H_in(Hs[0]), H_in_max = H_in(Hs[Hs.length - 1]);
+    const H_bot_min = H_bot(Hs[0]), H_bot_max = H_bot(Hs[Hs.length - 1]);
+    const H_top_min = H_top(Hs[0]), H_top_max = H_top(Hs[Hs.length - 1]);
+
+    const marginOpp = 6;
+    const F_top_max = r2(W_base - marginOpp + H_top_min);
+    const F_bot_max = r2(W_base - marginOpp + H_bot_min);
+    const ov_max_cap = r2((F_top_max - H_top_max) + (F_bot_max - H_bot_max) - W_base);
+    if (ov_max_cap < 15) {
+      throw new Error('Escursione del dorso troppo ampia rispetto alla larghezza P: riduci H max, aumenta H min oppure aumenta P.');
+    }
+
+    const ov_target = Math.min(Math.max(45, tapeBand + 25), ov_max_cap);
+    const minRwCov = Math.min(45, Math.max(25, r2(0.22 * L_in)));
+    const F_top_for_rw = L_in + buf + clr - W_base + H_in_max + minRwCov;
+    const needSum = W_base + ov_target + H_top_max + H_bot_max;
+
+    let F_top = r2(Math.min(F_top_max, Math.max(needSum * 0.58, F_top_for_rw)));
+    let F_bot = r2(Math.min(F_bot_max, Math.max(needSum - F_top, W_base * 0.45 + H_bot_max)));
+    if ((F_top - H_top_max) + (F_bot - H_bot_max) < W_base + ov_target) {
+      F_top = r2(Math.min(F_top_max, needSum - F_bot));
+    }
+
+    const H_right = r2(F_top + W_base + F_bot);
+    const y_outer_top = F_top;
+    const y_outer_bot = r2(F_top + W_base);
+    const y_A = r2(y_outer_top + clr);
+    const y_bot = r2(y_A + S);
+    const y_C = r2(y_bot - d);
+    const y_L0 = r2(y_bot - buf);
+    const y_R0 = r2(y_bot - (W_outer - buf));
+
+    if (y_R0 >= y_A - 2) {
+      throw new Error('Per la Twist-Wrap (FEFCO 0473) inserisci il lato lungo del libro in Lunghezza L e il lato corto in Larghezza P (usa «Scambia L e P»).');
+    }
+
+    const maxWingSum = r2(L_in - 12 + 2 * H_in_min);
+    const minWingEach = r2(H_in_max + minRwCov);
+    const rawRW = r2(y_R0);
+    const rawLW = r2(H_right - y_L0);
+    let RW = Math.max(rawRW, minWingEach);
+    let LW = Math.max(rawLW, minWingEach);
+
+    if (RW + LW > maxWingSum) {
+      let excess = RW + LW - maxWingSum;
+      if (LW > RW) {
+        const trimL = Math.min(excess, LW - RW);
+        LW -= trimL;
+        excess -= trimL;
+      } else if (RW > LW) {
+        const trimR = Math.min(excess, RW - LW);
+        RW -= trimR;
+        excess -= trimR;
+      }
+      if (excess > 0) {
+        LW -= excess / 2;
+        RW -= excess / 2;
+      }
+    }
+
+    RW = r2(RW);
+    LW = r2(LW);
+    if (RW <= H_in_max + 10 || LW <= H_in_max + 10) {
+      throw new Error('Lunghezza L troppo corta rispetto al dorso massimo H per le alette interne della Twist-Wrap.');
+    }
+
+    let y_left_top = r2(y_R0 - RW);
+    let y_left_bot = r2(y_L0 + LW);
+    if (Math.abs(y_left_top) < 0.05) y_left_top = 0;
+    if (Math.abs(y_left_bot - H_right) < 0.05) y_left_bot = H_right;
+
+    const yOff = r2(-Math.min(0, y_left_top));
+    const ovMin = r2((F_top - H_top_max) + (F_bot - H_bot_max) - W_base);
+    const ovMax = r2((F_top - H_top_min) + (F_bot - H_bot_min) - W_base);
+    const isRect = y_left_top === 0 && y_left_bot === H_right;
+
+    return {
+      L_in, W_base, clr, S, buf, W_outer, h, d, tapeBand,
+      Hs, H_bot_add, H_top_add, H_in_max, H_bot_max, H_top_max,
+      F_top, F_bot, H_right,
+      y_outer_top, y_outer_bot, y_A, y_bot, y_C, y_L0, y_R0,
+      RW, LW, y_left_top, y_left_bot, yOff,
+      ovMin, ovMax, isRect,
+      diagDash: opt.diagDash !== false,
+      tearStrip: !!opt.tearStrip,
+    };
+  }
+
+  function box0473(inner, t, opt) {
+    const g = twistLayout(inner, t, opt);
+    const {
+      S, W_outer, h, d, Hs, H_bot_add, H_top_add, H_top_max,
+      H_right, y_outer_top, y_outer_bot, y_A, y_C, y_L0, y_R0,
+      y_left_top, y_left_bot, tapeBand, diagDash, tearStrip,
+    } = g;
+
+    const paths = [];
+    const cr = (x1, y1, x2, y2) => paths.push({
+      layer: 'crease',
+      pts: [[r2(x1), r2(y1)], [r2(x2), r2(y2)]],
+      closed: false,
+    });
+    const cut = (pts, closed = false) => paths.push({
+      layer: 'cut',
+      pts: pts.map(([x, y]) => [r2(x), r2(y)]),
+      closed,
+    });
+
+    // 1. Cordonature (blu continuo)
+    cr(S, y_A, S, y_C);
+    cr(S - h, y_A + h, S - d, y_C);
+
+    // Aletta interna destra (colonna sinistra, in alto)
+    cr(0, y_R0, S, y_R0);
+    for (const v of Hs) {
+      const y = r2(y_R0 - (v + t));
+      cr(0, y, S, y);
+    }
+
+    // Aletta interna sinistra (colonna sinistra, in basso)
+    const xL0End = Math.abs(y_L0 - y_C) < 0.05 ? S - d : S;
+    cr(0, y_L0, xL0End, y_L0);
+    for (const v of Hs) {
+      const y = r2(y_L0 + (v + t));
+      cr(0, y, S, y);
+    }
+
+    // Lembo esterno superiore (colonna destra, in alto)
+    cr(S, y_outer_top, S + W_outer, y_outer_top);
+    for (const v of Hs) {
+      const y = r2(y_outer_top - (v + H_top_add));
+      cr(S, y, S + W_outer, y);
+    }
+
+    // Lembo esterno inferiore (colonna destra, in basso)
+    cr(S, y_outer_bot, S + W_outer, y_outer_bot);
+    for (const v of Hs) {
+      const y = r2(y_outer_bot + (v + H_bot_add));
+      cr(S, y, S + W_outer, y);
+    }
+
+    // 2. Tagli interni (prima del perimetro per mantenere la tenuta del vuoto)
+    const yCut1Start = Math.max(0, y_left_top);
+    cut([[S, yCut1Start], [S, y_A], [S - h, y_A + h]], false);
+
+    const yCut2Start = Math.min(H_right, y_left_bot);
+    cut([[S, yCut2Start], [S, y_C], [S - d, y_C]], false);
+
+    // Tratteggio taglio-cordone sulla piega diagonale a 45°
+    if (diagDash) {
+      const bx = S - h, by = y_A + h;
+      const diagLen = Math.hypot(h - d, y_C - by);
+      const dashLen = 5, gapLen = 7, pitch = 12;
+      const endMargin = Math.min(10, diagLen * 0.22);
+      const avail = diagLen - 2 * endMargin;
+      const nDash = Math.floor((avail + gapLen) / pitch);
+      if (nDash >= 1) {
+        const span = nDash * dashLen + (nDash - 1) * gapLen;
+        const s0 = (diagLen - span) / 2;
+        const u = Math.SQRT1_2;
+        for (let k = 0; k < nDash; k++) {
+          const sa = s0 + k * pitch;
+          const sb = sa + dashLen;
+          cut([[bx + sa * u, by + sa * u], [bx + sb * u, by + sb * u]], false);
+        }
+      }
+    }
+
+    // Perforazione strappo facilitato opzionale sotto la fascia biadesivo
+    if (tearStrip) {
+      const yTear1 = r2(tapeBand + 3);
+      const yTear2 = r2(tapeBand + 13);
+      if (yTear2 < y_outer_top - H_top_max - 8) {
+        const xStart = S + 8, xEnd = S + W_outer - 8;
+        const dash = 6, gap = 4, step = dash + gap;
+        for (const yt of [yTear1, yTear2]) {
+          for (let x = xStart; x < xEnd - 0.5; x += step) {
+            const x2 = Math.min(x + dash, xEnd);
+            cut([[x, yt], [x2, yt]], false);
+          }
+          cut([[xEnd, yt], [S + W_outer, yt]], false);
+        }
+      }
+    }
+
+    // 3. Perimetro esterno (ultimo taglio)
+    const perim = [
+      [0, y_left_top], [S, y_left_top], [S, 0], [S + W_outer, 0],
+      [S + W_outer, H_right], [S, H_right], [S, y_left_bot], [0, y_left_bot],
+    ];
+    paths.push({ layer: 'cut', pts: simplify(perim), closed: true });
+
+    return normalize(paths);
+  }
+
   /* ---------- Metadati di riepilogo quote per l'interfaccia ---------- */
   function summaryMeta(type, inner, t, opt) {
     if (['0201', '0202', '0203', '0204', 'hsc'].includes(type)) {
@@ -927,6 +1193,9 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
       const useFullInner = type === '0204' || ((type === '0201' || type === 'hsc') && opt.innerMeet);
       const halfIn = useFullInner ? r2(inner.L / 2) : r2(Math.min(inner.P / 2, inner.L / 2));
       return { flapL: halfP, flapP: halfIn, bodyH: r2(inner.H + (type === 'hsc' ? t : 2 * t)) };
+    }
+    if (type === '0473') {
+      return { twist: twistLayout(inner, t, opt) };
     }
     return null;
   }
@@ -944,6 +1213,12 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
       clearance: params.clearance, lidHeight: params.lidHeight,
       overlap: params.overlap ?? 30, cellsL: params.cellsL ?? 3, cellsP: params.cellsP ?? 2,
       innerMeet: !!params.innerMeet,
+      hMin: params.hMin ?? 5,
+      hStep: params.hStep ?? 5,
+      buffer: params.buffer ?? 15,
+      tapeBand: params.tapeBand ?? 25,
+      diagDash: params.diagDash !== false,
+      tearStrip: !!params.tearStrip,
     };
     const type = params.type;
     let inner = { L: params.L, P: params.P, H: params.H };
@@ -956,6 +1231,8 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
         inner = { L: params.L - 2 * t, P: params.P - 2 * t, H: params.H - 3 * t };
       } else if (type === '0427') {
         inner = { L: params.L - 4 * t, P: params.P - 2 * t, H: params.H - 3 * t };
+      } else if (type === '0473') {
+        inner = { L: params.L - t - 2 * opt.buffer, P: params.P - 2 * t, H: params.H - (4 * t + 0.6) };
       } else if (type === '0901' || type === '0933') {
         inner = { L: params.L, P: params.P, H: params.H };
       } else {
@@ -977,6 +1254,7 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
     else if (type === '0711') paths = box0711(inner, t, opt);
     else if (type === '0401') paths = box0401(inner, t);
     else if (type === '0427') paths = box0427(inner, t);
+    else if (type === '0473') paths = box0473(inner, t, opt);
     else if (type === '0901') paths = pad0901(inner, opt);
     else if (type === '0933') paths = grid0933(inner, t, opt);
     else paths = slotted(inner, t, opt, type);
@@ -1460,10 +1738,18 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
   const GH_BRANCH = 'main';
 
   const PRESETS = [
-    ['1', '1 mm – cartoncino / micro F'], ['1.5', '1,5 mm – onda E'], ['2', '2 mm'],
+    ['1', '1 mm – cartoncino / micro F'], ['1.5', '1,5 mm – onda E'],
+    ['1.8', '1,8 mm – micronda avana (onda E)'], ['2', '2 mm'],
     ['3', '3 mm – onda B'], ['4', '4 mm – onda C'], ['5', '5 mm'], ['6', '6 mm'],
     ['7', '7 mm – doppia onda BC'], ['8', '8 mm – EB'], ['10', '10 mm'],
   ];
+  const BOOK_PRESETS = {
+    A4: { L: 303, P: 216, H: 30, hMin: 5, hStep: 5, buffer: 15, tapeBand: 25, t: 1.8 },
+    A5: { L: 216, P: 154, H: 30, hMin: 5, hStep: 5, buffer: 15, tapeBand: 25, t: 1.8 },
+    A6: { L: 154, P: 111, H: 30, hMin: 5, hStep: 5, buffer: 10, tapeBand: 20, t: 1.8 },
+    Q210: { L: 216, P: 216, H: 30, hMin: 5, hStep: 5, buffer: 15, tapeBand: 25, t: 1.8 },
+    Q150: { L: 156, P: 156, H: 30, hMin: 5, hStep: 5, buffer: 12, tapeBand: 20, t: 1.8 },
+  };
   const TYPE_NAMES = {
     '0201': 'FEFCO 0201',
     '0202': 'FEFCO 0202',
@@ -1473,6 +1759,7 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
     '0211': 'FEFCO 0211 (astuccio)',
     '0215': 'FEFCO 0215 (coda rondine)',
     '0427': 'FEFCO 0427 (a libro)',
+    '0473': 'FEFCO 0473 (Twist-Wrap)',
     '0401': 'FEFCO 0401 (a croce)',
     tray: 'FEFCO 0458 (vassoio)',
     hinge: 'FEFCO 0422 (incernierato)',
@@ -1491,6 +1778,7 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
     '0211': 'Astuccio incollato sul fianco con coperchio e fondo a linguetta infilabile e invito per il pollice.',
     '0215': 'Astuccio con coperchio a linguetta sopra e fondo a coda di rondine (1-2-3 senza colla sul fondo).',
     '0427': 'Scatola a libro automontante senza colla: doppie pareti laterali con piedini a incastro e coperchio con orecchie.',
+    '0473': 'Confezione modulare a croce per libri con snodo a 45° tratteggiato, bordi paracolpi e chiusura a biadesivo. Inserisci il lato lungo in L, il lato corto in P e lo spessore dorso massimo in H.',
     '0401': 'Cartella a croce avvolgente per libri, cornici o lastre: piega prima i lati corti e poi quelli lunghi.',
     tray: 'Vassoio aperto: base L×P + 4 pareti alte H, le linguette si incollano all\'interno degli angoli.',
     hinge: 'Un solo pezzo: il coperchio è attaccato alla parete posteriore, il risvolto copre la parete frontale.',
@@ -1663,10 +1951,12 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
     update();
   }
 
-  const FIELDS = ['name', 'type', 'L', 'P', 'H', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'cutLayer', 'creaseLayer'];
+  const FIELDS = ['name', 'type', 'L', 'P', 'H', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'hMin', 'hStep', 'buffer', 'tapeBand', 'cutLayer', 'creaseLayer'];
   function cleanForCatalog(it) {
     const out = { id: it.id || newId(), dimMode: it.dimMode || 'inner', innerMeet: it.innerMeet !== undefined ? !!it.innerMeet : true };
     FIELDS.forEach((f) => { if (it[f] !== undefined) out[f] = it[f]; });
+    if (it.type === '0473' || it.diagDash !== undefined) out.diagDash = it.diagDash !== undefined ? !!it.diagDash : true;
+    if (it.type === '0473' || it.tearStrip !== undefined) out.tearStrip = !!it.tearStrip;
     return out;
   }
 
@@ -1780,6 +2070,8 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
       glue: num('glue'), slot: slotRaw === '' ? 2 * t : parseFloat(slotRaw),
       tab: num('tab'), clearance: num('clearance'), lidHeight: num('lidHeight'),
       overlap: num('overlap'), cellsL: Math.round(num('cellsL')), cellsP: Math.round(num('cellsP')),
+      hMin: num('hMin'), hStep: num('hStep'), buffer: num('buffer'), tapeBand: num('tapeBand'),
+      diagDash: $('diagDash').checked, tearStrip: $('tearStrip').checked,
       innerMeet: $('innerMeet').checked,
     };
   }
@@ -1802,6 +2094,12 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
       overlap: parseFloat(it.overlap ?? 30),
       cellsL: Math.round(parseFloat(it.cellsL ?? 3)),
       cellsP: Math.round(parseFloat(it.cellsP ?? 2)),
+      hMin: parseFloat(it.hMin ?? 5),
+      hStep: parseFloat(it.hStep ?? 5),
+      buffer: parseFloat(it.buffer ?? 15),
+      tapeBand: parseFloat(it.tapeBand ?? 25),
+      diagDash: it.diagDash !== undefined ? !!it.diagDash : true,
+      tearStrip: !!it.tearStrip,
       innerMeet: it.innerMeet !== undefined ? !!it.innerMeet : true,
     };
   }
@@ -1825,6 +2123,14 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
     if (p.type === '0933' && (!isFinite(p.cellsL) || !isFinite(p.cellsP) || p.cellsL < 2 || p.cellsP < 2)) {
       return 'Inserisci almeno 2 celle per lato.';
     }
+    if (p.type === '0473') {
+      if (!isFinite(p.hMin) || p.hMin <= 0 || p.hMin > p.H) {
+        return 'Il dorso minimo deve essere positivo e non superiore al dorso massimo H.';
+      }
+      if (!isFinite(p.hStep) || p.hStep < 0) return 'Il passo delle cordonature non può essere negativo.';
+      if (!isFinite(p.buffer) || p.buffer < 0) return 'Il bordo paracolpi non può essere negativo.';
+      if (!isFinite(p.tapeBand) || p.tapeBand < 10) return 'La fascia biadesivo deve essere almeno 10 mm.';
+    }
     return '';
   }
 
@@ -1839,7 +2145,37 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
     out += `<line x1="${padL + W}" y1="${yTop - fs * 0.25}" x2="${padL + W}" y2="${yTop + fs * 0.25}" stroke-width="${sw}"/>`;
     out += `<text x="${padL + W / 2}" y="${fs * 1.02}" stroke="none">${fmt(W)} mm</text>`;
 
-    if (result.meta && result.params) {
+    if (result.meta && result.meta.twist) {
+      const tw = result.meta.twist;
+      const yO = padT + tw.yOff;
+      const fsIn = fs * 0.85;
+      // Quota verticale altezza totale a destra
+      const xR = padL + W + fs * 0.9;
+      out += `<line x1="${xR}" y1="${padT}" x2="${xR}" y2="${padT + result.height}" stroke-width="${sw}"/>`;
+      out += `<line x1="${xR - fs * 0.25}" y1="${padT}" x2="${xR + fs * 0.25}" y2="${padT}" stroke-width="${sw}"/>`;
+      out += `<line x1="${xR - fs * 0.25}" y1="${padT + result.height}" x2="${xR + fs * 0.25}" y2="${padT + result.height}" stroke-width="${sw}"/>`;
+      out += `<text transform="translate(${xR + fs * 0.95} ${padT + result.height / 2}) rotate(90)" stroke="none">${fmt(result.height)} mm</text>`;
+
+      // Fascia biadesivo non esportata in alto sulla colonna destra
+      out += `<rect x="${padL + tw.S}" y="${yO}" width="${tw.W_outer}" height="${tw.tapeBand}" fill="#d9a05b" fill-opacity="0.22" stroke="#b8742a" stroke-dasharray="4 3" stroke-width="${sw}"/>`;
+      out += `<g stroke="none" font-size="${fsIn}">`;
+      if (tw.W_outer > fsIn * 6) {
+        out += `<text x="${padL + tw.S + tw.W_outer / 2}" y="${yO + tw.tapeBand / 2 + fsIn * 0.34}" fill="#8a5418" font-weight="600">BIADESIVO (${fmt(tw.tapeBand)} mm)</text>`;
+      }
+      out += `<g fill="#5e554b">`;
+      if (tw.S > fsIn * 6 && tw.y_A - tw.y_R0 > fsIn * 1.5) {
+        out += `<text x="${padL + tw.S / 2}" y="${yO + (tw.y_R0 + tw.y_A) / 2 + fsIn * 0.34}">FASCIA INTERNA</text>`;
+      }
+      if (tw.h > fsIn * 3) {
+        out += `<text x="${padL + tw.S - tw.h * 0.38}" y="${yO + tw.y_A + tw.h * 0.62}" font-size="${fsIn * 0.9}">SNODO 45°</text>`;
+      }
+      if (tw.W_outer > fsIn * 8 && tw.y_outer_bot - tw.y_outer_top > fsIn * 3.5) {
+        const yMid = yO + (tw.y_outer_top + tw.y_outer_bot) / 2;
+        out += `<text x="${padL + tw.S + tw.W_outer / 2}" y="${yMid - fs * 0.35}" font-weight="600">BASE LIBRO (${fmt(result.inner.L)}×${fmt(result.inner.P)})</text>`;
+        out += `<text x="${padL + tw.S + tw.W_outer / 2}" y="${yMid + fs * 0.95}" font-size="${fsIn * 0.92}">ONDA CONSIGLIATA ↕</text>`;
+      }
+      out += `</g></g>`;
+    } else if (result.meta && result.params) {
       const p = result.params, inn = result.inner, t = p.t;
       const a = inn.L + t, b = inn.P + t, G = p.glue;
       const T = Math.max(result.meta.flapL, result.meta.flapP - t / 2, 0);
@@ -1865,7 +2201,8 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
     const showD = $('showDims').checked;
     const fs = Math.max(10, Math.min(20, Math.max(result.width, result.height) * 0.02));
     const padL = showD ? 16 : 10, padT = showD ? Math.round(fs * 2.0) : 10, padB = 12;
-    const w = result.width + 2 * padL, h = result.height + padT + padB;
+    const padR = showD && result.meta && result.meta.twist ? Math.round(fs * 2.4) : padL;
+    const w = result.width + padL + padR, h = result.height + padT + padB;
     const d = (p) => 'M' + p.pts.map(([x, y]) => `${x + padL} ${y + padT}`).join(' L') + (p.closed ? ' Z' : '');
     const draw = (layer, attrs) => result.paths.filter((p) => p.layer === layer)
       .map((p) => `<path d="${d(p)}" ${attrs}/>`).join('');
@@ -1922,6 +2259,7 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
   function dimsText(p) {
     if (p.type === '0901') return `${fmt(p.L)}×${fmt(p.P)} mm`;
     if (p.type === '0933') return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm (${p.cellsL}×${p.cellsP})`;
+    if (p.type === '0473') return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.hMin)}–${fmt(p.H)} mm`;
     return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm`;
   }
 
@@ -1942,12 +2280,14 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
     const hasLidH = ['lid', 'hinge', '0211', '0215'].includes(p.type);
     const hasClear = ['lid', '0901', '0933'].includes(p.type);
     const hasTab = ['tray', 'lid', 'hinge'].includes(p.type);
-    const preferLgeP = ['0202', '0203', '0211', '0215', '0711'].includes(p.type) || (canInnerMeet && !p.innerMeet);
+    const preferLgeP = ['0202', '0203', '0211', '0215', '0711', '0473'].includes(p.type) || (canInnerMeet && !p.innerMeet);
 
     $('innerMeetWrap').style.display = canInnerMeet ? '' : 'none';
     $('wrapH').style.visibility = p.type === '0901' ? 'hidden' : 'visible';
+    $('labelH').textContent = p.type === '0473' ? 'Dorso max H (mm)' : 'Altezza H (mm)';
     $('dimModeRow').style.display = p.type === '0901' || p.type === '0933' ? 'none' : '';
     $('gridOpts').style.display = p.type === '0933' ? '' : 'none';
+    $('twistOpts').style.display = p.type === '0473' ? '' : 'none';
     $('slotOpts').style.display = hasGlue || hasSlot ? '' : 'none';
     $('wrapGlue').style.display = hasGlue ? '' : 'none';
     $('wrapSlot').style.display = hasSlot ? '' : 'none';
@@ -1959,7 +2299,9 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
 
     if (!err && preferLgeP && p.P > p.L) {
       $('swapBanner').style.display = '';
-      $('swapText').textContent = `Hai inserito Larghezza P (${fmt(p.P)} mm) maggiore di Lunghezza L (${fmt(p.L)} mm): nello standard FEFCO il lato lungo della base va in L così le alette esterne sono alte solo ${fmt(p.L / 2)} mm invece di ${fmt(p.P / 2)} mm.`;
+      $('swapText').textContent = p.type === '0473'
+        ? `Hai inserito Larghezza P (${fmt(p.P)} mm) maggiore di Lunghezza L (${fmt(p.L)} mm): per la Twist-Wrap il lato lungo del libro va in L e il lato corto in P.`
+        : `Hai inserito Larghezza P (${fmt(p.P)} mm) maggiore di Lunghezza L (${fmt(p.L)} mm): nello standard FEFCO il lato lungo della base va in L così le alette esterne sono alte solo ${fmt(p.L / 2)} mm invece di ${fmt(p.P / 2)} mm.`;
     } else {
       $('swapBanner').style.display = 'none';
     }
@@ -1975,7 +2317,14 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
       current = { ...Geometry.build(p), params: p };
       const area = (current.width * current.height) / 1e6;
       let extra = `<span>Interno (L×P×H): <b>${fmt(current.inner.L)}×${fmt(current.inner.P)}×${fmt(current.inner.H)} mm</b></span>`;
-      if (current.meta && current.meta.flapL > 0) {
+      if (current.meta && current.meta.twist) {
+        const tw = current.meta.twist;
+        const hRng = tw.Hs.length > 1 ? `${fmt(tw.Hs[0])}–${fmt(tw.Hs[tw.Hs.length - 1])}` : fmt(tw.Hs[0]);
+        extra = `<span>Interno libro: <b>${fmt(current.inner.L)}×${fmt(current.inner.P)} mm</b></span>` +
+          `<span>Dorso: <b>${hRng} mm</b> (${tw.Hs.length} ${tw.Hs.length === 1 ? 'livello' : 'livelli'})</span>` +
+          `<span>Paracolpi: <b>${fmt(tw.buf)} mm/lato</b></span>` +
+          `<span>Sormonto biadesivo: <b>${fmt(tw.ovMin)}–${fmt(tw.ovMax)} mm</b></span>`;
+      } else if (current.meta && current.meta.flapL > 0) {
         extra += `<span>Aletta su L: <b>${fmt(current.meta.flapL)} mm</b> · su P: <b>${fmt(current.meta.flapP)} mm</b></span>`;
       }
       if (p.type === '0901') {
@@ -2122,6 +2471,32 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
     update();
   };
 
+  /* --- Preset formati libro per Twist-Wrap (FEFCO 0473) --- */
+  const bookPreset = $('bookPreset');
+  const syncBookPreset = () => {
+    if ($('type').value !== '0473') return;
+    const L = num('L'), P = num('P');
+    const found = Object.entries(BOOK_PRESETS).find(([, bp]) => bp.L === L && bp.P === P);
+    bookPreset.value = found ? found[0] : 'custom';
+  };
+  bookPreset.onchange = () => {
+    const bp = BOOK_PRESETS[bookPreset.value];
+    if (!bp) return;
+    $('L').value = bp.L;
+    $('P').value = bp.P;
+    $('H').value = bp.H;
+    $('hMin').value = bp.hMin;
+    $('hStep').value = bp.hStep;
+    $('buffer').value = bp.buffer;
+    $('tapeBand').value = bp.tapeBand;
+    $('t').value = bp.t;
+    $('t').dispatchEvent(new Event('input'));
+    document.querySelector('input[name=dimMode][value=inner]').checked = true;
+    update();
+  };
+  $('L').addEventListener('input', syncBookPreset);
+  $('P').addEventListener('input', syncBookPreset);
+
   /* --- Controlli lastra --- */
   const sheetPreset = $('sheetPreset');
   sheetPreset.onchange = () => {
@@ -2178,7 +2553,7 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
     }
     const p = current.params;
     const n = ($('name').value.trim() || 'scatola').replace(/[^\w\-]+/g, '_');
-    const dims = p.type === '0901' ? `${p.L}x${p.P}` : `${p.L}x${p.P}x${p.H}`;
+    const dims = p.type === '0901' ? `${p.L}x${p.P}` : p.type === '0473' ? `${p.L}x${p.P}x${p.hMin}-${p.H}` : `${p.L}x${p.P}x${p.H}`;
     return `${n}_${p.type}_${dims}_${p.t}mm`;
   }
 
@@ -2367,12 +2742,19 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
 
   /* --- Render catalogo online + bozze locali --- */
   const snapshotFromForm = (dimMode) => {
-    const it = { dimMode, innerMeet: $('innerMeet').checked };
+    const it = {
+      dimMode,
+      innerMeet: $('innerMeet').checked,
+      diagDash: $('diagDash').checked,
+      tearStrip: $('tearStrip').checked,
+    };
     FIELDS.forEach((f) => { it[f] = $(f).value; });
     return it;
   };
   const labelOf = (it) => {
-    const dims = it.type === '0901' ? `${it.L}×${it.P}` : `${it.L}×${it.P}×${it.H}`;
+    const dims = it.type === '0901' ? `${it.L}×${it.P}`
+      : it.type === '0473' ? `${it.L}×${it.P}×${it.hMin ?? 5}–${it.H}`
+        : `${it.L}×${it.P}×${it.H}`;
     const grid = it.type === '0933' ? ` (${it.cellsL || 3}×${it.cellsP || 2})` : '';
     const ext = it.dimMode === 'outer' && it.type !== '0901' && it.type !== '0933' ? ' (est.)' : '';
     return `${TYPE_NAMES[it.type] || it.type} ${dims}${grid} – ${it.t} mm${ext}`;
@@ -2381,9 +2763,12 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
   function openItem(it, scope) {
     FIELDS.forEach((f) => { if (it[f] !== undefined) $(f).value = it[f]; });
     if (it.innerMeet !== undefined) $('innerMeet').checked = !!it.innerMeet;
+    $('diagDash').checked = it.diagDash !== undefined ? !!it.diagDash : true;
+    $('tearStrip').checked = !!it.tearStrip;
     document.querySelector(`input[name=dimMode][value=${it.dimMode || 'inner'}]`).checked = true;
     activeRef = { id: it.id, scope };
     $('t').dispatchEvent(new Event('input'));
+    syncBookPreset();
     if (mode === 'nest') setMode('single');
     else { update(); renderLists(); }
   }
@@ -2594,7 +2979,7 @@ button.online-btn:hover { border-color:#1f5f39; background:#e5f5eb; }
   };
 
   document.querySelectorAll('input, select').forEach((el) => {
-    if (el !== tPreset && el !== sheetPreset && el.id !== 'fileImport' && el.id !== 'exportScope' && el.id !== 'ghTokenInput') {
+    if (el !== tPreset && el !== sheetPreset && el !== bookPreset && el.id !== 'fileImport' && el.id !== 'exportScope' && el.id !== 'ghTokenInput') {
       el.addEventListener('input', update);
     }
   });

@@ -6,10 +6,18 @@
   const GH_BRANCH = 'main';
 
   const PRESETS = [
-    ['1', '1 mm – cartoncino / micro F'], ['1.5', '1,5 mm – onda E'], ['2', '2 mm'],
+    ['1', '1 mm – cartoncino / micro F'], ['1.5', '1,5 mm – onda E'],
+    ['1.8', '1,8 mm – micronda avana (onda E)'], ['2', '2 mm'],
     ['3', '3 mm – onda B'], ['4', '4 mm – onda C'], ['5', '5 mm'], ['6', '6 mm'],
     ['7', '7 mm – doppia onda BC'], ['8', '8 mm – EB'], ['10', '10 mm'],
   ];
+  const BOOK_PRESETS = {
+    A4: { L: 303, P: 216, H: 30, hMin: 5, hStep: 5, buffer: 15, tapeBand: 25, t: 1.8 },
+    A5: { L: 216, P: 154, H: 30, hMin: 5, hStep: 5, buffer: 15, tapeBand: 25, t: 1.8 },
+    A6: { L: 154, P: 111, H: 30, hMin: 5, hStep: 5, buffer: 10, tapeBand: 20, t: 1.8 },
+    Q210: { L: 216, P: 216, H: 30, hMin: 5, hStep: 5, buffer: 15, tapeBand: 25, t: 1.8 },
+    Q150: { L: 156, P: 156, H: 30, hMin: 5, hStep: 5, buffer: 12, tapeBand: 20, t: 1.8 },
+  };
   const TYPE_NAMES = {
     '0201': 'FEFCO 0201',
     '0202': 'FEFCO 0202',
@@ -19,6 +27,7 @@
     '0211': 'FEFCO 0211 (astuccio)',
     '0215': 'FEFCO 0215 (coda rondine)',
     '0427': 'FEFCO 0427 (a libro)',
+    '0473': 'FEFCO 0473 (Twist-Wrap)',
     '0401': 'FEFCO 0401 (a croce)',
     tray: 'FEFCO 0458 (vassoio)',
     hinge: 'FEFCO 0422 (incernierato)',
@@ -37,6 +46,7 @@
     '0211': 'Astuccio incollato sul fianco con coperchio e fondo a linguetta infilabile e invito per il pollice.',
     '0215': 'Astuccio con coperchio a linguetta sopra e fondo a coda di rondine (1-2-3 senza colla sul fondo).',
     '0427': 'Scatola a libro automontante senza colla: doppie pareti laterali con piedini a incastro e coperchio con orecchie.',
+    '0473': 'Confezione modulare a croce per libri con snodo a 45° tratteggiato, bordi paracolpi e chiusura a biadesivo. Inserisci il lato lungo in L, il lato corto in P e lo spessore dorso massimo in H.',
     '0401': 'Cartella a croce avvolgente per libri, cornici o lastre: piega prima i lati corti e poi quelli lunghi.',
     tray: 'Vassoio aperto: base L×P + 4 pareti alte H, le linguette si incollano all\'interno degli angoli.',
     hinge: 'Un solo pezzo: il coperchio è attaccato alla parete posteriore, il risvolto copre la parete frontale.',
@@ -209,10 +219,12 @@
     update();
   }
 
-  const FIELDS = ['name', 'type', 'L', 'P', 'H', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'cutLayer', 'creaseLayer'];
+  const FIELDS = ['name', 'type', 'L', 'P', 'H', 't', 'glue', 'slot', 'lidHeight', 'clearance', 'tab', 'overlap', 'cellsL', 'cellsP', 'hMin', 'hStep', 'buffer', 'tapeBand', 'cutLayer', 'creaseLayer'];
   function cleanForCatalog(it) {
     const out = { id: it.id || newId(), dimMode: it.dimMode || 'inner', innerMeet: it.innerMeet !== undefined ? !!it.innerMeet : true };
     FIELDS.forEach((f) => { if (it[f] !== undefined) out[f] = it[f]; });
+    if (it.type === '0473' || it.diagDash !== undefined) out.diagDash = it.diagDash !== undefined ? !!it.diagDash : true;
+    if (it.type === '0473' || it.tearStrip !== undefined) out.tearStrip = !!it.tearStrip;
     return out;
   }
 
@@ -326,6 +338,8 @@
       glue: num('glue'), slot: slotRaw === '' ? 2 * t : parseFloat(slotRaw),
       tab: num('tab'), clearance: num('clearance'), lidHeight: num('lidHeight'),
       overlap: num('overlap'), cellsL: Math.round(num('cellsL')), cellsP: Math.round(num('cellsP')),
+      hMin: num('hMin'), hStep: num('hStep'), buffer: num('buffer'), tapeBand: num('tapeBand'),
+      diagDash: $('diagDash').checked, tearStrip: $('tearStrip').checked,
       innerMeet: $('innerMeet').checked,
     };
   }
@@ -348,6 +362,12 @@
       overlap: parseFloat(it.overlap ?? 30),
       cellsL: Math.round(parseFloat(it.cellsL ?? 3)),
       cellsP: Math.round(parseFloat(it.cellsP ?? 2)),
+      hMin: parseFloat(it.hMin ?? 5),
+      hStep: parseFloat(it.hStep ?? 5),
+      buffer: parseFloat(it.buffer ?? 15),
+      tapeBand: parseFloat(it.tapeBand ?? 25),
+      diagDash: it.diagDash !== undefined ? !!it.diagDash : true,
+      tearStrip: !!it.tearStrip,
       innerMeet: it.innerMeet !== undefined ? !!it.innerMeet : true,
     };
   }
@@ -371,6 +391,14 @@
     if (p.type === '0933' && (!isFinite(p.cellsL) || !isFinite(p.cellsP) || p.cellsL < 2 || p.cellsP < 2)) {
       return 'Inserisci almeno 2 celle per lato.';
     }
+    if (p.type === '0473') {
+      if (!isFinite(p.hMin) || p.hMin <= 0 || p.hMin > p.H) {
+        return 'Il dorso minimo deve essere positivo e non superiore al dorso massimo H.';
+      }
+      if (!isFinite(p.hStep) || p.hStep < 0) return 'Il passo delle cordonature non può essere negativo.';
+      if (!isFinite(p.buffer) || p.buffer < 0) return 'Il bordo paracolpi non può essere negativo.';
+      if (!isFinite(p.tapeBand) || p.tapeBand < 10) return 'La fascia biadesivo deve essere almeno 10 mm.';
+    }
     return '';
   }
 
@@ -385,7 +413,37 @@
     out += `<line x1="${padL + W}" y1="${yTop - fs * 0.25}" x2="${padL + W}" y2="${yTop + fs * 0.25}" stroke-width="${sw}"/>`;
     out += `<text x="${padL + W / 2}" y="${fs * 1.02}" stroke="none">${fmt(W)} mm</text>`;
 
-    if (result.meta && result.params) {
+    if (result.meta && result.meta.twist) {
+      const tw = result.meta.twist;
+      const yO = padT + tw.yOff;
+      const fsIn = fs * 0.85;
+      // Quota verticale altezza totale a destra
+      const xR = padL + W + fs * 0.9;
+      out += `<line x1="${xR}" y1="${padT}" x2="${xR}" y2="${padT + result.height}" stroke-width="${sw}"/>`;
+      out += `<line x1="${xR - fs * 0.25}" y1="${padT}" x2="${xR + fs * 0.25}" y2="${padT}" stroke-width="${sw}"/>`;
+      out += `<line x1="${xR - fs * 0.25}" y1="${padT + result.height}" x2="${xR + fs * 0.25}" y2="${padT + result.height}" stroke-width="${sw}"/>`;
+      out += `<text transform="translate(${xR + fs * 0.95} ${padT + result.height / 2}) rotate(90)" stroke="none">${fmt(result.height)} mm</text>`;
+
+      // Fascia biadesivo non esportata in alto sulla colonna destra
+      out += `<rect x="${padL + tw.S}" y="${yO}" width="${tw.W_outer}" height="${tw.tapeBand}" fill="#d9a05b" fill-opacity="0.22" stroke="#b8742a" stroke-dasharray="4 3" stroke-width="${sw}"/>`;
+      out += `<g stroke="none" font-size="${fsIn}">`;
+      if (tw.W_outer > fsIn * 6) {
+        out += `<text x="${padL + tw.S + tw.W_outer / 2}" y="${yO + tw.tapeBand / 2 + fsIn * 0.34}" fill="#8a5418" font-weight="600">BIADESIVO (${fmt(tw.tapeBand)} mm)</text>`;
+      }
+      out += `<g fill="#5e554b">`;
+      if (tw.S > fsIn * 6 && tw.y_A - tw.y_R0 > fsIn * 1.5) {
+        out += `<text x="${padL + tw.S / 2}" y="${yO + (tw.y_R0 + tw.y_A) / 2 + fsIn * 0.34}">FASCIA INTERNA</text>`;
+      }
+      if (tw.h > fsIn * 3) {
+        out += `<text x="${padL + tw.S - tw.h * 0.38}" y="${yO + tw.y_A + tw.h * 0.62}" font-size="${fsIn * 0.9}">SNODO 45°</text>`;
+      }
+      if (tw.W_outer > fsIn * 8 && tw.y_outer_bot - tw.y_outer_top > fsIn * 3.5) {
+        const yMid = yO + (tw.y_outer_top + tw.y_outer_bot) / 2;
+        out += `<text x="${padL + tw.S + tw.W_outer / 2}" y="${yMid - fs * 0.35}" font-weight="600">BASE LIBRO (${fmt(result.inner.L)}×${fmt(result.inner.P)})</text>`;
+        out += `<text x="${padL + tw.S + tw.W_outer / 2}" y="${yMid + fs * 0.95}" font-size="${fsIn * 0.92}">ONDA CONSIGLIATA ↕</text>`;
+      }
+      out += `</g></g>`;
+    } else if (result.meta && result.params) {
       const p = result.params, inn = result.inner, t = p.t;
       const a = inn.L + t, b = inn.P + t, G = p.glue;
       const T = Math.max(result.meta.flapL, result.meta.flapP - t / 2, 0);
@@ -411,7 +469,8 @@
     const showD = $('showDims').checked;
     const fs = Math.max(10, Math.min(20, Math.max(result.width, result.height) * 0.02));
     const padL = showD ? 16 : 10, padT = showD ? Math.round(fs * 2.0) : 10, padB = 12;
-    const w = result.width + 2 * padL, h = result.height + padT + padB;
+    const padR = showD && result.meta && result.meta.twist ? Math.round(fs * 2.4) : padL;
+    const w = result.width + padL + padR, h = result.height + padT + padB;
     const d = (p) => 'M' + p.pts.map(([x, y]) => `${x + padL} ${y + padT}`).join(' L') + (p.closed ? ' Z' : '');
     const draw = (layer, attrs) => result.paths.filter((p) => p.layer === layer)
       .map((p) => `<path d="${d(p)}" ${attrs}/>`).join('');
@@ -468,6 +527,7 @@
   function dimsText(p) {
     if (p.type === '0901') return `${fmt(p.L)}×${fmt(p.P)} mm`;
     if (p.type === '0933') return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm (${p.cellsL}×${p.cellsP})`;
+    if (p.type === '0473') return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.hMin)}–${fmt(p.H)} mm`;
     return `${fmt(p.L)}×${fmt(p.P)}×${fmt(p.H)} mm`;
   }
 
@@ -488,12 +548,14 @@
     const hasLidH = ['lid', 'hinge', '0211', '0215'].includes(p.type);
     const hasClear = ['lid', '0901', '0933'].includes(p.type);
     const hasTab = ['tray', 'lid', 'hinge'].includes(p.type);
-    const preferLgeP = ['0202', '0203', '0211', '0215', '0711'].includes(p.type) || (canInnerMeet && !p.innerMeet);
+    const preferLgeP = ['0202', '0203', '0211', '0215', '0711', '0473'].includes(p.type) || (canInnerMeet && !p.innerMeet);
 
     $('innerMeetWrap').style.display = canInnerMeet ? '' : 'none';
     $('wrapH').style.visibility = p.type === '0901' ? 'hidden' : 'visible';
+    $('labelH').textContent = p.type === '0473' ? 'Dorso max H (mm)' : 'Altezza H (mm)';
     $('dimModeRow').style.display = p.type === '0901' || p.type === '0933' ? 'none' : '';
     $('gridOpts').style.display = p.type === '0933' ? '' : 'none';
+    $('twistOpts').style.display = p.type === '0473' ? '' : 'none';
     $('slotOpts').style.display = hasGlue || hasSlot ? '' : 'none';
     $('wrapGlue').style.display = hasGlue ? '' : 'none';
     $('wrapSlot').style.display = hasSlot ? '' : 'none';
@@ -505,7 +567,9 @@
 
     if (!err && preferLgeP && p.P > p.L) {
       $('swapBanner').style.display = '';
-      $('swapText').textContent = `Hai inserito Larghezza P (${fmt(p.P)} mm) maggiore di Lunghezza L (${fmt(p.L)} mm): nello standard FEFCO il lato lungo della base va in L così le alette esterne sono alte solo ${fmt(p.L / 2)} mm invece di ${fmt(p.P / 2)} mm.`;
+      $('swapText').textContent = p.type === '0473'
+        ? `Hai inserito Larghezza P (${fmt(p.P)} mm) maggiore di Lunghezza L (${fmt(p.L)} mm): per la Twist-Wrap il lato lungo del libro va in L e il lato corto in P.`
+        : `Hai inserito Larghezza P (${fmt(p.P)} mm) maggiore di Lunghezza L (${fmt(p.L)} mm): nello standard FEFCO il lato lungo della base va in L così le alette esterne sono alte solo ${fmt(p.L / 2)} mm invece di ${fmt(p.P / 2)} mm.`;
     } else {
       $('swapBanner').style.display = 'none';
     }
@@ -521,7 +585,14 @@
       current = { ...Geometry.build(p), params: p };
       const area = (current.width * current.height) / 1e6;
       let extra = `<span>Interno (L×P×H): <b>${fmt(current.inner.L)}×${fmt(current.inner.P)}×${fmt(current.inner.H)} mm</b></span>`;
-      if (current.meta && current.meta.flapL > 0) {
+      if (current.meta && current.meta.twist) {
+        const tw = current.meta.twist;
+        const hRng = tw.Hs.length > 1 ? `${fmt(tw.Hs[0])}–${fmt(tw.Hs[tw.Hs.length - 1])}` : fmt(tw.Hs[0]);
+        extra = `<span>Interno libro: <b>${fmt(current.inner.L)}×${fmt(current.inner.P)} mm</b></span>` +
+          `<span>Dorso: <b>${hRng} mm</b> (${tw.Hs.length} ${tw.Hs.length === 1 ? 'livello' : 'livelli'})</span>` +
+          `<span>Paracolpi: <b>${fmt(tw.buf)} mm/lato</b></span>` +
+          `<span>Sormonto biadesivo: <b>${fmt(tw.ovMin)}–${fmt(tw.ovMax)} mm</b></span>`;
+      } else if (current.meta && current.meta.flapL > 0) {
         extra += `<span>Aletta su L: <b>${fmt(current.meta.flapL)} mm</b> · su P: <b>${fmt(current.meta.flapP)} mm</b></span>`;
       }
       if (p.type === '0901') {
@@ -668,6 +739,32 @@
     update();
   };
 
+  /* --- Preset formati libro per Twist-Wrap (FEFCO 0473) --- */
+  const bookPreset = $('bookPreset');
+  const syncBookPreset = () => {
+    if ($('type').value !== '0473') return;
+    const L = num('L'), P = num('P');
+    const found = Object.entries(BOOK_PRESETS).find(([, bp]) => bp.L === L && bp.P === P);
+    bookPreset.value = found ? found[0] : 'custom';
+  };
+  bookPreset.onchange = () => {
+    const bp = BOOK_PRESETS[bookPreset.value];
+    if (!bp) return;
+    $('L').value = bp.L;
+    $('P').value = bp.P;
+    $('H').value = bp.H;
+    $('hMin').value = bp.hMin;
+    $('hStep').value = bp.hStep;
+    $('buffer').value = bp.buffer;
+    $('tapeBand').value = bp.tapeBand;
+    $('t').value = bp.t;
+    $('t').dispatchEvent(new Event('input'));
+    document.querySelector('input[name=dimMode][value=inner]').checked = true;
+    update();
+  };
+  $('L').addEventListener('input', syncBookPreset);
+  $('P').addEventListener('input', syncBookPreset);
+
   /* --- Controlli lastra --- */
   const sheetPreset = $('sheetPreset');
   sheetPreset.onchange = () => {
@@ -724,7 +821,7 @@
     }
     const p = current.params;
     const n = ($('name').value.trim() || 'scatola').replace(/[^\w\-]+/g, '_');
-    const dims = p.type === '0901' ? `${p.L}x${p.P}` : `${p.L}x${p.P}x${p.H}`;
+    const dims = p.type === '0901' ? `${p.L}x${p.P}` : p.type === '0473' ? `${p.L}x${p.P}x${p.hMin}-${p.H}` : `${p.L}x${p.P}x${p.H}`;
     return `${n}_${p.type}_${dims}_${p.t}mm`;
   }
 
@@ -913,12 +1010,19 @@
 
   /* --- Render catalogo online + bozze locali --- */
   const snapshotFromForm = (dimMode) => {
-    const it = { dimMode, innerMeet: $('innerMeet').checked };
+    const it = {
+      dimMode,
+      innerMeet: $('innerMeet').checked,
+      diagDash: $('diagDash').checked,
+      tearStrip: $('tearStrip').checked,
+    };
     FIELDS.forEach((f) => { it[f] = $(f).value; });
     return it;
   };
   const labelOf = (it) => {
-    const dims = it.type === '0901' ? `${it.L}×${it.P}` : `${it.L}×${it.P}×${it.H}`;
+    const dims = it.type === '0901' ? `${it.L}×${it.P}`
+      : it.type === '0473' ? `${it.L}×${it.P}×${it.hMin ?? 5}–${it.H}`
+        : `${it.L}×${it.P}×${it.H}`;
     const grid = it.type === '0933' ? ` (${it.cellsL || 3}×${it.cellsP || 2})` : '';
     const ext = it.dimMode === 'outer' && it.type !== '0901' && it.type !== '0933' ? ' (est.)' : '';
     return `${TYPE_NAMES[it.type] || it.type} ${dims}${grid} – ${it.t} mm${ext}`;
@@ -927,9 +1031,12 @@
   function openItem(it, scope) {
     FIELDS.forEach((f) => { if (it[f] !== undefined) $(f).value = it[f]; });
     if (it.innerMeet !== undefined) $('innerMeet').checked = !!it.innerMeet;
+    $('diagDash').checked = it.diagDash !== undefined ? !!it.diagDash : true;
+    $('tearStrip').checked = !!it.tearStrip;
     document.querySelector(`input[name=dimMode][value=${it.dimMode || 'inner'}]`).checked = true;
     activeRef = { id: it.id, scope };
     $('t').dispatchEvent(new Event('input'));
+    syncBookPreset();
     if (mode === 'nest') setMode('single');
     else { update(); renderLists(); }
   }
@@ -1140,7 +1247,7 @@
   };
 
   document.querySelectorAll('input, select').forEach((el) => {
-    if (el !== tPreset && el !== sheetPreset && el.id !== 'fileImport' && el.id !== 'exportScope' && el.id !== 'ghTokenInput') {
+    if (el !== tPreset && el !== sheetPreset && el !== bookPreset && el.id !== 'fileImport' && el.id !== 'exportScope' && el.id !== 'ghTokenInput') {
       el.addEventListener('input', update);
     }
   });

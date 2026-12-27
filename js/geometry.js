@@ -575,6 +575,242 @@
     return normalize(paths);
   }
 
+  /* ---------- FEFCO 0473: Twist-Wrap modulare per libri (snodo 45°, biadesivo) ---------- */
+  function twistLayout(inner, t, opt) {
+    const L_in = r2(inner.L + t);
+    const W_base = r2(inner.P + t);
+    const clr = Math.max(3.5, r2(2.2 * t));
+    const S = r2(W_base - 2 * clr);
+    if (S < 40) throw new Error('Larghezza P troppo piccola per la Twist-Wrap.');
+
+    const bufReq = Math.max(0, opt.buffer ?? 15);
+    const buf = Math.min(bufReq, Math.max(0, r2(S / 2 - 20)));
+    const W_outer = r2(L_in + 2 * buf);
+    const h = r2(S / 2);
+    const d = Math.max(buf, Math.min(12, r2(S * 0.1)));
+    const tapeBand = Math.max(10, opt.tapeBand ?? 25);
+
+    const hMax = r2(inner.H);
+    const hMinRaw = Math.max(1, opt.hMin ?? 5);
+    const hMin = Math.min(hMinRaw, hMax);
+    const hStep = Math.max(0, opt.hStep ?? 5);
+
+    let Hs = [];
+    if (hStep > 0 && hMin < hMax - 1e-6) {
+      let v = hMin;
+      while (v < hMax - 1e-6) {
+        Hs.push(r2(v));
+        v += hStep;
+      }
+      Hs.push(hMax);
+      if (Hs.length >= 2 && Hs[Hs.length - 1] - Hs[Hs.length - 2] < 2.5) {
+        Hs.splice(Hs.length - 2, 1);
+      }
+    } else {
+      Hs = [hMax];
+    }
+
+    const H_bot_add = r2(3 * t + 0.6);
+    const H_top_add = r2(H_bot_add + t);
+    const H_in = (v) => r2(v + t);
+    const H_bot = (v) => r2(v + H_bot_add);
+    const H_top = (v) => r2(v + H_top_add);
+
+    const H_in_min = H_in(Hs[0]), H_in_max = H_in(Hs[Hs.length - 1]);
+    const H_bot_min = H_bot(Hs[0]), H_bot_max = H_bot(Hs[Hs.length - 1]);
+    const H_top_min = H_top(Hs[0]), H_top_max = H_top(Hs[Hs.length - 1]);
+
+    const marginOpp = 6;
+    const F_top_max = r2(W_base - marginOpp + H_top_min);
+    const F_bot_max = r2(W_base - marginOpp + H_bot_min);
+    const ov_max_cap = r2((F_top_max - H_top_max) + (F_bot_max - H_bot_max) - W_base);
+    if (ov_max_cap < 15) {
+      throw new Error('Escursione del dorso troppo ampia rispetto alla larghezza P: riduci H max, aumenta H min oppure aumenta P.');
+    }
+
+    const ov_target = Math.min(Math.max(45, tapeBand + 25), ov_max_cap);
+    const minRwCov = Math.min(45, Math.max(25, r2(0.22 * L_in)));
+    const F_top_for_rw = L_in + buf + clr - W_base + H_in_max + minRwCov;
+    const needSum = W_base + ov_target + H_top_max + H_bot_max;
+
+    let F_top = r2(Math.min(F_top_max, Math.max(needSum * 0.58, F_top_for_rw)));
+    let F_bot = r2(Math.min(F_bot_max, Math.max(needSum - F_top, W_base * 0.45 + H_bot_max)));
+    if ((F_top - H_top_max) + (F_bot - H_bot_max) < W_base + ov_target) {
+      F_top = r2(Math.min(F_top_max, needSum - F_bot));
+    }
+
+    const H_right = r2(F_top + W_base + F_bot);
+    const y_outer_top = F_top;
+    const y_outer_bot = r2(F_top + W_base);
+    const y_A = r2(y_outer_top + clr);
+    const y_bot = r2(y_A + S);
+    const y_C = r2(y_bot - d);
+    const y_L0 = r2(y_bot - buf);
+    const y_R0 = r2(y_bot - (W_outer - buf));
+
+    if (y_R0 >= y_A - 2) {
+      throw new Error('Per la Twist-Wrap (FEFCO 0473) inserisci il lato lungo del libro in Lunghezza L e il lato corto in Larghezza P (usa «Scambia L e P»).');
+    }
+
+    const maxWingSum = r2(L_in - 12 + 2 * H_in_min);
+    const minWingEach = r2(H_in_max + minRwCov);
+    const rawRW = r2(y_R0);
+    const rawLW = r2(H_right - y_L0);
+    let RW = Math.max(rawRW, minWingEach);
+    let LW = Math.max(rawLW, minWingEach);
+
+    if (RW + LW > maxWingSum) {
+      let excess = RW + LW - maxWingSum;
+      if (LW > RW) {
+        const trimL = Math.min(excess, LW - RW);
+        LW -= trimL;
+        excess -= trimL;
+      } else if (RW > LW) {
+        const trimR = Math.min(excess, RW - LW);
+        RW -= trimR;
+        excess -= trimR;
+      }
+      if (excess > 0) {
+        LW -= excess / 2;
+        RW -= excess / 2;
+      }
+    }
+
+    RW = r2(RW);
+    LW = r2(LW);
+    if (RW <= H_in_max + 10 || LW <= H_in_max + 10) {
+      throw new Error('Lunghezza L troppo corta rispetto al dorso massimo H per le alette interne della Twist-Wrap.');
+    }
+
+    let y_left_top = r2(y_R0 - RW);
+    let y_left_bot = r2(y_L0 + LW);
+    if (Math.abs(y_left_top) < 0.05) y_left_top = 0;
+    if (Math.abs(y_left_bot - H_right) < 0.05) y_left_bot = H_right;
+
+    const yOff = r2(-Math.min(0, y_left_top));
+    const ovMin = r2((F_top - H_top_max) + (F_bot - H_bot_max) - W_base);
+    const ovMax = r2((F_top - H_top_min) + (F_bot - H_bot_min) - W_base);
+    const isRect = y_left_top === 0 && y_left_bot === H_right;
+
+    return {
+      L_in, W_base, clr, S, buf, W_outer, h, d, tapeBand,
+      Hs, H_bot_add, H_top_add, H_in_max, H_bot_max, H_top_max,
+      F_top, F_bot, H_right,
+      y_outer_top, y_outer_bot, y_A, y_bot, y_C, y_L0, y_R0,
+      RW, LW, y_left_top, y_left_bot, yOff,
+      ovMin, ovMax, isRect,
+      diagDash: opt.diagDash !== false,
+      tearStrip: !!opt.tearStrip,
+    };
+  }
+
+  function box0473(inner, t, opt) {
+    const g = twistLayout(inner, t, opt);
+    const {
+      S, W_outer, h, d, Hs, H_bot_add, H_top_add, H_top_max,
+      H_right, y_outer_top, y_outer_bot, y_A, y_C, y_L0, y_R0,
+      y_left_top, y_left_bot, tapeBand, diagDash, tearStrip,
+    } = g;
+
+    const paths = [];
+    const cr = (x1, y1, x2, y2) => paths.push({
+      layer: 'crease',
+      pts: [[r2(x1), r2(y1)], [r2(x2), r2(y2)]],
+      closed: false,
+    });
+    const cut = (pts, closed = false) => paths.push({
+      layer: 'cut',
+      pts: pts.map(([x, y]) => [r2(x), r2(y)]),
+      closed,
+    });
+
+    // 1. Cordonature (blu continuo)
+    cr(S, y_A, S, y_C);
+    cr(S - h, y_A + h, S - d, y_C);
+
+    // Aletta interna destra (colonna sinistra, in alto)
+    cr(0, y_R0, S, y_R0);
+    for (const v of Hs) {
+      const y = r2(y_R0 - (v + t));
+      cr(0, y, S, y);
+    }
+
+    // Aletta interna sinistra (colonna sinistra, in basso)
+    const xL0End = Math.abs(y_L0 - y_C) < 0.05 ? S - d : S;
+    cr(0, y_L0, xL0End, y_L0);
+    for (const v of Hs) {
+      const y = r2(y_L0 + (v + t));
+      cr(0, y, S, y);
+    }
+
+    // Lembo esterno superiore (colonna destra, in alto)
+    cr(S, y_outer_top, S + W_outer, y_outer_top);
+    for (const v of Hs) {
+      const y = r2(y_outer_top - (v + H_top_add));
+      cr(S, y, S + W_outer, y);
+    }
+
+    // Lembo esterno inferiore (colonna destra, in basso)
+    cr(S, y_outer_bot, S + W_outer, y_outer_bot);
+    for (const v of Hs) {
+      const y = r2(y_outer_bot + (v + H_bot_add));
+      cr(S, y, S + W_outer, y);
+    }
+
+    // 2. Tagli interni (prima del perimetro per mantenere la tenuta del vuoto)
+    const yCut1Start = Math.max(0, y_left_top);
+    cut([[S, yCut1Start], [S, y_A], [S - h, y_A + h]], false);
+
+    const yCut2Start = Math.min(H_right, y_left_bot);
+    cut([[S, yCut2Start], [S, y_C], [S - d, y_C]], false);
+
+    // Tratteggio taglio-cordone sulla piega diagonale a 45°
+    if (diagDash) {
+      const bx = S - h, by = y_A + h;
+      const diagLen = Math.hypot(h - d, y_C - by);
+      const dashLen = 5, gapLen = 7, pitch = 12;
+      const endMargin = Math.min(10, diagLen * 0.22);
+      const avail = diagLen - 2 * endMargin;
+      const nDash = Math.floor((avail + gapLen) / pitch);
+      if (nDash >= 1) {
+        const span = nDash * dashLen + (nDash - 1) * gapLen;
+        const s0 = (diagLen - span) / 2;
+        const u = Math.SQRT1_2;
+        for (let k = 0; k < nDash; k++) {
+          const sa = s0 + k * pitch;
+          const sb = sa + dashLen;
+          cut([[bx + sa * u, by + sa * u], [bx + sb * u, by + sb * u]], false);
+        }
+      }
+    }
+
+    // Perforazione strappo facilitato opzionale sotto la fascia biadesivo
+    if (tearStrip) {
+      const yTear1 = r2(tapeBand + 3);
+      const yTear2 = r2(tapeBand + 13);
+      if (yTear2 < y_outer_top - H_top_max - 8) {
+        const xStart = S + 8, xEnd = S + W_outer - 8;
+        const dash = 6, gap = 4, step = dash + gap;
+        for (const yt of [yTear1, yTear2]) {
+          for (let x = xStart; x < xEnd - 0.5; x += step) {
+            const x2 = Math.min(x + dash, xEnd);
+            cut([[x, yt], [x2, yt]], false);
+          }
+          cut([[xEnd, yt], [S + W_outer, yt]], false);
+        }
+      }
+    }
+
+    // 3. Perimetro esterno (ultimo taglio)
+    const perim = [
+      [0, y_left_top], [S, y_left_top], [S, 0], [S + W_outer, 0],
+      [S + W_outer, H_right], [S, H_right], [S, y_left_bot], [0, y_left_bot],
+    ];
+    paths.push({ layer: 'cut', pts: simplify(perim), closed: true });
+
+    return normalize(paths);
+  }
+
   /* ---------- Metadati di riepilogo quote per l'interfaccia ---------- */
   function summaryMeta(type, inner, t, opt) {
     if (['0201', '0202', '0203', '0204', 'hsc'].includes(type)) {
@@ -582,6 +818,9 @@
       const useFullInner = type === '0204' || ((type === '0201' || type === 'hsc') && opt.innerMeet);
       const halfIn = useFullInner ? r2(inner.L / 2) : r2(Math.min(inner.P / 2, inner.L / 2));
       return { flapL: halfP, flapP: halfIn, bodyH: r2(inner.H + (type === 'hsc' ? t : 2 * t)) };
+    }
+    if (type === '0473') {
+      return { twist: twistLayout(inner, t, opt) };
     }
     return null;
   }
@@ -599,6 +838,12 @@
       clearance: params.clearance, lidHeight: params.lidHeight,
       overlap: params.overlap ?? 30, cellsL: params.cellsL ?? 3, cellsP: params.cellsP ?? 2,
       innerMeet: !!params.innerMeet,
+      hMin: params.hMin ?? 5,
+      hStep: params.hStep ?? 5,
+      buffer: params.buffer ?? 15,
+      tapeBand: params.tapeBand ?? 25,
+      diagDash: params.diagDash !== false,
+      tearStrip: !!params.tearStrip,
     };
     const type = params.type;
     let inner = { L: params.L, P: params.P, H: params.H };
@@ -611,6 +856,8 @@
         inner = { L: params.L - 2 * t, P: params.P - 2 * t, H: params.H - 3 * t };
       } else if (type === '0427') {
         inner = { L: params.L - 4 * t, P: params.P - 2 * t, H: params.H - 3 * t };
+      } else if (type === '0473') {
+        inner = { L: params.L - t - 2 * opt.buffer, P: params.P - 2 * t, H: params.H - (4 * t + 0.6) };
       } else if (type === '0901' || type === '0933') {
         inner = { L: params.L, P: params.P, H: params.H };
       } else {
@@ -632,6 +879,7 @@
     else if (type === '0711') paths = box0711(inner, t, opt);
     else if (type === '0401') paths = box0401(inner, t);
     else if (type === '0427') paths = box0427(inner, t);
+    else if (type === '0473') paths = box0473(inner, t, opt);
     else if (type === '0901') paths = pad0901(inner, opt);
     else if (type === '0933') paths = grid0933(inner, t, opt);
     else paths = slotted(inner, t, opt, type);

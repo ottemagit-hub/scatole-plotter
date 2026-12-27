@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Scatole in cartone – File di taglio per plotter</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header>
@@ -37,6 +37,7 @@
             </optgroup>
             <optgroup label="Serie 04 – Fustellate a libro, a croce e vassoi">
               <option value="0427">FEFCO 0427 – Scatola a libro / e-commerce (senza colla)</option>
+              <option value="0473">FEFCO 0473 – Twist-Wrap modulare per libri (biadesivo)</option>
               <option value="0401">FEFCO 0401 – Cartella a croce (libri, quadri, lastre)</option>
               <option value="tray">FEFCO 0458 – Vassoio aperto (con linguette)</option>
               <option value="hinge">FEFCO 0422 – Scatola con coperchio incernierato</option>
@@ -80,7 +81,7 @@
         <div class="row3">
           <label>Lunghezza L (mm)<input id="L" type="number" min="1" step="0.5" value="300"></label>
           <label>Larghezza P (mm)<input id="P" type="number" min="1" step="0.5" value="150"></label>
-          <label id="wrapH">Altezza H (mm)<input id="H" type="number" min="1" step="0.5" value="200"></label>
+          <label id="wrapH"><span id="labelH">Altezza H (mm)</span><input id="H" type="number" min="1" step="0.5" value="200"></label>
         </div>
 
         <div id="swapBanner" class="warn-box" style="display:none">
@@ -91,6 +92,35 @@
         <div class="row2" id="gridOpts" style="display:none">
           <label>Celle in lunghezza L<input id="cellsL" type="number" min="2" max="20" step="1" value="3"></label>
           <label>Celle in larghezza P<input id="cellsP" type="number" min="2" max="20" step="1" value="2"></label>
+        </div>
+
+        <div id="twistOpts" style="display:none">
+          <label>Formato libro rapido
+            <select id="bookPreset">
+              <option value="custom">Personalizzato</option>
+              <option value="A4">A4 chiuso (210×297 → int. 303×216 mm)</option>
+              <option value="A5">A5 chiuso (148×210 → int. 216×154 mm)</option>
+              <option value="A6">A6 chiuso (105×148 → int. 154×111 mm)</option>
+              <option value="Q210">Quadrato 210×210 (int. 216×216 mm)</option>
+              <option value="Q150">Quadrato 150×150 (int. 156×156 mm)</option>
+            </select>
+          </label>
+          <div class="row2">
+            <label>Dorso min (mm)<input id="hMin" type="number" min="1" step="0.5" value="5"></label>
+            <label>Passo cordonature (mm)<input id="hStep" type="number" min="0" step="0.5" value="5"></label>
+          </div>
+          <div class="row2">
+            <label>Bordo paracolpi (mm)<input id="buffer" type="number" min="0" max="40" step="1" value="15"></label>
+            <label>Fascia biadesivo (mm)<input id="tapeBand" type="number" min="10" max="50" step="1" value="25"></label>
+          </div>
+          <label class="chk" style="margin:0 0 6px; font-size:12.5px">
+            <input id="diagDash" type="checkbox" checked>
+            <span>Tratteggio taglio-cordone su piega diagonale 45°</span>
+          </label>
+          <label class="chk" style="margin:0 0 10px; font-size:12.5px">
+            <input id="tearStrip" type="checkbox">
+            <span>Perforazione strappo apertura sotto biadesivo</span>
+          </label>
         </div>
 
         <p class="hint" id="dimHint"></p>
@@ -260,9 +290,9 @@
     </section>
   </main>
 
-  <script src="js/geometry.js?v=7"></script>
-  <script src="js/nesting.js?v=7"></script>
-  <script src="js/export.js?v=7"></script>
-  <script src="js/app.js?v=7"></script>
+  <script src="js/geometry.js?v=8"></script>
+  <script src="js/nesting.js?v=8"></script>
+  <script src="js/export.js?v=8"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 </html>
