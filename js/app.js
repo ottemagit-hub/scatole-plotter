@@ -435,7 +435,7 @@
         out += `<text x="${padL + tw.S / 2}" y="${yO + (tw.y_R0 + tw.y_A) / 2 + fsIn * 0.34}">FASCIA INTERNA</text>`;
       }
       if (tw.h > fsIn * 3) {
-        out += `<text x="${padL + tw.S - tw.h * 0.38}" y="${yO + tw.y_A + tw.h * 0.62}" font-size="${fsIn * 0.9}">SNODO 45°</text>`;
+        out += `<text x="${padL + tw.S - tw.h * 0.42}" y="${yO + tw.y_A + tw.h * 0.98}" font-size="${fsIn * 0.9}">SNODO 45°</text>`;
       }
       if (tw.W_outer > fsIn * 8 && tw.y_outer_bot - tw.y_outer_top > fsIn * 3.5) {
         const yMid = yO + (tw.y_outer_top + tw.y_outer_bot) / 2;
@@ -580,7 +580,13 @@
         : 'Lunghezza L e larghezza P esterne del coperchio chiuso; H = altezza interna del fondo.')
       : HINTS[p.type];
 
-    if (err) { current = null; return; }
+    const showCanvasError = (msg) => {
+      current = null;
+      $('info').innerHTML = '';
+      $('canvas').innerHTML = `<div class="warn-box" style="margin:24px auto;max-width:480px"><b>Anteprima non disponibile</b><span>${escHtml(msg)}</span></div>`;
+    };
+
+    if (err) { showCanvasError(err); return; }
     try {
       current = { ...Geometry.build(p), params: p };
       const area = (current.width * current.height) / 1e6;
@@ -607,7 +613,8 @@
         `<span>Superficie: <b>${area.toLocaleString('it-IT', { maximumFractionDigits: 3 })} m²</b></span>` + extra;
       $('canvas').innerHTML = svg(current);
     } catch (e) {
-      current = null; $('error').textContent = e.message;
+      $('error').textContent = e.message;
+      showCanvasError(e.message);
     }
   }
 
@@ -741,15 +748,10 @@
 
   /* --- Preset formati libro per Twist-Wrap (FEFCO 0473) --- */
   const bookPreset = $('bookPreset');
-  const syncBookPreset = () => {
-    if ($('type').value !== '0473') return;
-    const L = num('L'), P = num('P');
-    const found = Object.entries(BOOK_PRESETS).find(([, bp]) => bp.L === L && bp.P === P);
-    bookPreset.value = found ? found[0] : 'custom';
-  };
-  bookPreset.onchange = () => {
-    const bp = BOOK_PRESETS[bookPreset.value];
+  const applyBookPreset = (key) => {
+    const bp = BOOK_PRESETS[key];
     if (!bp) return;
+    bookPreset.value = key;
     $('L').value = bp.L;
     $('P').value = bp.P;
     $('H').value = bp.H;
@@ -760,8 +762,33 @@
     $('t').value = bp.t;
     $('t').dispatchEvent(new Event('input'));
     document.querySelector('input[name=dimMode][value=inner]').checked = true;
+  };
+  const syncBookPreset = () => {
+    if ($('type').value !== '0473') return;
+    const L = num('L'), P = num('P');
+    const found = Object.entries(BOOK_PRESETS).find(([, bp]) => bp.L === L && bp.P === P);
+    bookPreset.value = found ? found[0] : 'custom';
+  };
+  bookPreset.onchange = () => {
+    if (!BOOK_PRESETS[bookPreset.value]) return;
+    applyBookPreset(bookPreset.value);
     update();
   };
+  $('type').addEventListener('change', () => {
+    if ($('type').value === '0473') {
+      const p = params();
+      let ok = !validate(p);
+      if (ok) {
+        try { Geometry.build(p); } catch (e) { ok = false; }
+      }
+      if (!ok || (p.H > 60 && bookPreset.value === 'custom')) {
+        applyBookPreset('A4');
+      } else {
+        syncBookPreset();
+      }
+    }
+    update();
+  });
   $('L').addEventListener('input', syncBookPreset);
   $('P').addEventListener('input', syncBookPreset);
 
@@ -1247,7 +1274,7 @@
   };
 
   document.querySelectorAll('input, select').forEach((el) => {
-    if (el !== tPreset && el !== sheetPreset && el !== bookPreset && el.id !== 'fileImport' && el.id !== 'exportScope' && el.id !== 'ghTokenInput') {
+    if (el !== tPreset && el !== sheetPreset && el !== bookPreset && el.id !== 'type' && el.id !== 'fileImport' && el.id !== 'exportScope' && el.id !== 'ghTokenInput') {
       el.addEventListener('input', update);
     }
   });
